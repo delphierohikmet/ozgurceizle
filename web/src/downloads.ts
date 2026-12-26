@@ -37,8 +37,9 @@ export interface DownloadItem {
 
 export function formatEta(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '';
-  if (sec < 60) return tx('{0} sn kaldı', Math.round(sec));
-  const m = Math.round(sec / 60);
+  const s = Math.ceil(sec);
+  if (s < 60) return tx('{0} sn kaldı', s);
+  const m = Math.round(s / 60);
   return m < 60 ? tx('~{0} dk kaldı', m) : tx('~{0} sa {1} dk kaldı', Math.floor(m / 60), m % 60);
 }
 

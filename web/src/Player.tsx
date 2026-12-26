@@ -54,7 +54,7 @@ import {formatTime} from './player/playerUtils';
 import {isAndroid} from './tv';
 import {isTauriRuntime} from './webApi';
 import {DownloadChoiceDialog} from './DownloadChoiceDialog';
-import type {DownloadChoice} from './downloads';
+import {getDownloadSettings, type DownloadChoice} from './downloads';
 import {sourceDisplayName} from './sourceLabel';
 import {tx} from './tx';
 
@@ -89,7 +89,6 @@ interface PlayerProps {
 type LoadMode = 'hls' | 'file';
 
 const SAVE_INTERVAL_MS = 5000;
-const DOWNLOAD_SETTINGS_KEY = 'ozgurceizle.downloads.settings.v1';
 
 interface RemoteCommandPayload {
   action?: string;
@@ -97,21 +96,6 @@ interface RemoteCommandPayload {
   query?: string;
 }
 
-function readOfflineDownloadPrefs(): {maxMb: number; deleteAfterWatch: boolean} {
-  try {
-    const raw = window.localStorage.getItem(DOWNLOAD_SETTINGS_KEY);
-    if (!raw) return {maxMb: 4096, deleteAfterWatch: false};
-    const parsed = JSON.parse(raw) as {maxMb?: unknown; deleteAfterWatch?: unknown};
-    const maxMb =
-      typeof parsed.maxMb === 'number' && Number.isFinite(parsed.maxMb) && parsed.maxMb >= 0
-        ? Math.round(parsed.maxMb)
-        : 4096;
-    const deleteAfterWatch = typeof parsed.deleteAfterWatch === 'boolean' ? parsed.deleteAfterWatch : false;
-    return {maxMb, deleteAfterWatch};
-  } catch {
-    return {maxMb: 4096, deleteAfterWatch: false};
-  }
-}
 /** Canlı yayın kopunca en çok bu kadar kez kendiliğinden yeniden bağlanılır. */
 const LIVE_RETRIES = 6;
 /** Yayın bu kadar saniye kesintisiz oynarsa "düzeldi" sayılır ve yeniden bağlanma hakkı yenilenir. */
@@ -833,7 +817,7 @@ export function Player({
     setIsDownloadChoiceOpen(false);
     setIsDownloadBusy(true);
     try {
-      const {maxMb, deleteAfterWatch} = readOfflineDownloadPrefs();
+      const {maxMb, deleteAfterWatch} = getDownloadSettings();
       const downloadTitle = episode ? `${series?.title ?? title} — ${episodeTitle(episode)}` : title;
       const subtitleUrl = subtitlesFor(variant, currentStream)[0]?.file || undefined;
       const id = `offline-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

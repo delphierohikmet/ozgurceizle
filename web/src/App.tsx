@@ -3,12 +3,10 @@ import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {Divider} from '@astryxdesign/core/Divider';
 import {NavItem, Navigation} from './Navigation';
-import {Kbd} from '@astryxdesign/core/Kbd';
 import {BottomNav, BottomNavDivider, BottomNavItem} from './BottomNav';
 import {ProfileNavItem} from './ProfileSwitcher';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
 import {Heading, Text} from '@astryxdesign/core/Text';
-import {TextInput} from '@astryxdesign/core/TextInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Switch} from '@astryxdesign/core/Switch';
 import {IconButton} from '@astryxdesign/core/IconButton';
@@ -19,9 +17,6 @@ import {Button} from '@astryxdesign/core/Button';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import type {DropdownMenuOption} from '@astryxdesign/core/DropdownMenu';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
-import {List, ListItem} from '@astryxdesign/core/List';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {
   UsersThree,
@@ -54,8 +49,6 @@ import {
   Television,
   DotsThreeOutline,
   CaretDown,
-  CaretRight,
-  ClockCounterClockwise,
 } from '@phosphor-icons/react';
 
 import type {MediaItem} from './api';
@@ -117,7 +110,7 @@ import {notifyNewEpisodes, notifyNow} from './notify';
 import {takeDueReminders} from './liveExtras';
 import {useToast} from '@astryxdesign/core/Toast';
 import {ListDropDrawer} from './ListDropDrawer';
-import {clearRecentSearches, useRecentSearches} from './recentSearches';
+import {SearchDialog} from './SearchDialog';
 import {initTvPage} from './cast';
 import {qualityLabel, useMaxVideoHeight} from './quality';
 import {hasNativePlayer} from './nativePlayer';
@@ -512,22 +505,6 @@ export function App() {
     setQuery(text);
     void runSearch(text);
   };
-  // Arama popup'ı: yazarken katalogda anında eşleşme; Enter tüm sitelerde arar.
-  // Katalog başlıkları bir kez katlanır; her tuş vuruşunda yeniden hesaplanmaz.
-  const foldedCatalog = useMemo(
-    () => (isSearchOpen ? catalog.map(item => ({item, text: fold(`${item.title} ${item.originalTitle ?? ''}`)})) : []),
-    [catalog, isSearchOpen],
-  );
-  const quickResults = useMemo(() => {
-    const needle = fold(query.trim());
-    if (!needle) return [];
-    const out: MediaItem[] = [];
-    for (const entry of foldedCatalog) {
-      if (entry.text.includes(needle)) out.push(entry.item);
-      if (out.length >= 6) break;
-    }
-    return out;
-  }, [foldedCatalog, query]);
   const submitSearch = (text: string) => {
     if (!text.trim()) return;
     setIsSearchOpen(false);
@@ -576,7 +553,6 @@ export function App() {
   const refresh = () => (isSearchView ? void runSearch(activeQuery) : void loadPopular(true));
 
   const isSearchVisible = isSearchOpen || query.length > 0;
-  const recentSearches = useRecentSearches();
   const listMenuItems: DropdownMenuOption[] = [
     ...lists.map(list => ({
       id: list.id,
@@ -982,86 +958,16 @@ export function App() {
         )}
       </VStack>
 
-      {/* Arama popup'ı: yazarken katalogda anında eşleşme, Enter'da tüm sitelerde arama. */}
+      {/* Arama penceresi: yazarken katalogda anında eşleşme, Enter'da tüm sitelerde arama. */}
       {isSearchOpen && (
-        <Dialog isOpen aria-label={t('search.label')} onOpenChange={open => !open && setIsSearchOpen(false)} width={640} maxHeight="80dvh">
-          <Layout
-            content={
-              <LayoutContent padding={4}>
-                <VStack gap={4}>
-                  <TextInput
-                    label={t('search.label')}
-                    isLabelHidden
-                    type="search"
-                    size="lg"
-                    placeholder={t('search.placeholder')}
-                    value={query}
-                    onChange={setQuery}
-                    onEnter={() => submitSearch(query)}
-                    startIcon="search"
-                    hasClear
-                    hasAutoFocus
-                    width="100%"
-                  />
-                  {query.trim() ? (
-                    <List hasDividers>
-                      <ListItem
-                        label={tx('“{0}” için tüm sitelerde ara', query.trim())}
-                        startContent={<Icon icon={MagnifyingGlass} />}
-                        endContent={<Kbd keys="Enter" />}
-                        onClick={() => submitSearch(query)}
-                      />
-                      {quickResults.map(item => (
-                        <ListItem
-                          key={item.url}
-                          label={item.title}
-                          description={[item.year, item.mediaType === 'series' ? tx('Dizi') : tx('Film')].filter(Boolean).join(' · ')}
-                          startContent={<Icon icon={item.mediaType === 'series' ? Television : FilmSlate} />}
-                          endContent={<Icon icon={CaretRight} color="secondary" />}
-                          onClick={() => quickPick(item)}
-                        />
-                      ))}
-                    </List>
-                  ) : recentSearches.length > 0 ? (
-                    <VStack gap={2}>
-                      <HStack gap={2} vAlign="center" justify="between">
-                        <Text type="supporting" color="secondary" weight="bold">
-                          {t('search.recent').replace(/:$/, '')}
-                        </Text>
-                        <Button label={t('search.clear')} variant="ghost" size="sm" onClick={clearRecentSearches} />
-                      </HStack>
-                      <List density="compact">
-                        {recentSearches.map(q => (
-                          <ListItem
-                            key={q}
-                            label={q}
-                            aria-label={`${t('search.label')}: ${q}`}
-                            startContent={<Icon icon={ClockCounterClockwise} color="secondary" />}
-                            onClick={() => submitSearch(q)}
-                          />
-                        ))}
-                      </List>
-                    </VStack>
-                  ) : (
-                    <Text type="supporting" color="secondary">
-                      {tx('Film ya da dizi adını yaz: katalogdaki eşleşmeler anında çıkar, Enter ile tüm sitelerde aranır.')}
-                    </Text>
-                  )}
-                  <HStack gap={3} vAlign="center">
-                    <HStack gap={1} vAlign="center">
-                      <Kbd keys="Enter" />
-                      <Text type="supporting" color="secondary">{tx('tüm sitelerde ara')}</Text>
-                    </HStack>
-                    <HStack gap={1} vAlign="center">
-                      <Kbd keys="Escape" />
-                      <Text type="supporting" color="secondary">{tx('kapat')}</Text>
-                    </HStack>
-                  </HStack>
-                </VStack>
-              </LayoutContent>
-            }
-          />
-        </Dialog>
+        <SearchDialog
+          catalog={catalog}
+          query={query}
+          onQueryChange={setQuery}
+          onSubmit={submitSearch}
+          onPick={quickPick}
+          onClose={() => setIsSearchOpen(false)}
+        />
       )}
 
       <Suspense fallback={null}>

@@ -145,6 +145,7 @@ export const EN: Dictionary = {
   'Film{0}': 'Movie{0}',
   'Film ya da dizi adını yaz: katalogdaki eşleşmeler anında çıkar, Enter ile tüm sitelerde aranır.':
     'Type a movie or series name: catalog matches appear instantly, Enter searches all sites.',
+  'sonuçlarda gez': 'move through results',
   'tüm sitelerde ara': 'search all sites',
   'kapat': 'close',
   'Yeni liste': 'New list',
