@@ -1,19 +1,29 @@
 /**
- * Cihazlar arası taşıma: listeler, izleme geçmişi, takip edilen diziler ve
- * favori kanallar tek bir pakette gider. Alan cihazda mevcut verilerin
- * üstüne yazılmaz, birleştirilir: geçmişte daha yeni olan kalır, listelerde
- * aynı adlı liste birleşir, favoriler toplanır. Ardından sayfa yenilenir.
+ * Cihazlar arası taşıma ve yedek: izleme geçmişi, listeler, takip edilen diziler ve
+ * kişiler, beğeniler, izleme istatistikleri, dizi başına ses tercihi ile jenerik
+ * işaretleri ve favori kanallar tek bir pakette gider. Alan cihazda mevcut verilerin
+ * üstüne yazılmaz, birleştirilir; aynı paketi iki kez almak bir şeyi değiştirmez.
+ * Ardından sayfa yenilenir.
  */
 import {invoke} from '@tauri-apps/api/core';
 
+import {historyKey} from './history';
+import type {HistoryEntry, Progress} from './history';
 import {scopedKey} from './profiles';
+import type {StatsStore} from './stats';
 
 const KEYS = {
   history: 'ozgurceizle.history.v1',
   lists: 'ozgurceizle.lists.v1',
   follow: 'ozgurceizle.follow.v1',
   favorites: 'ozgurceizle.liveFavorites',
+  tastes: 'ozgurceizle.tastes.v1',
+  people: 'ozgurceizle.people.v1',
+  stats: 'ozgurceizle.stats.v1',
+  audioPref: 'ozgurceizle.audioPref.v1',
+  intros: 'ozgurceizle.intros.v1',
 } as const;
+type Part = keyof typeof KEYS;
 
 const FORMAT = 'ozgurceizle-transfer';
 
@@ -21,7 +31,7 @@ interface Packet {
   format: typeof FORMAT;
   version: 1;
   createdAt: number;
-  data: Partial<Record<keyof typeof KEYS, unknown>>;
+  data: Partial<Record<Part, unknown>>;
 }
 
 function read(key: string): unknown {
@@ -35,7 +45,7 @@ function read(key: string): unknown {
 
 export function buildPacket(): string {
   const data: Packet['data'] = {};
-  for (const [name, key] of Object.entries(KEYS) as [keyof typeof KEYS, string][]) {
+  for (const [name, key] of Object.entries(KEYS) as [Part, string][]) {
     const value = read(key);
     if (value !== null) data[name] = value;
   }
@@ -43,14 +53,34 @@ export function buildPacket(): string {
   return JSON.stringify(packet);
 }
 
-type Rec = Record<string, {updatedAt?: number; checkedAt?: number}>;
+/** Nesne değilse boş kayıt: paket başka bir cihazdan gelir, biçimine güvenilmez. */
+function record<T>(value: unknown): Record<string, T> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value as Record<string, T>).filter(([, v]) => v !== null && v !== undefined));
+}
 
-function mergeByTime(mine: unknown, theirs: unknown, field: 'updatedAt' | 'checkedAt'): Rec {
-  const a = (mine && typeof mine === 'object' ? mine : {}) as Rec;
-  const b = (theirs && typeof theirs === 'object' ? theirs : {}) as Rec;
-  const out: Rec = {...a};
-  for (const [k, v] of Object.entries(b)) {
-    if (!out[k] || (v?.[field] ?? 0) > (out[k]?.[field] ?? 0)) out[k] = v;
+/** Aynı anahtarda `time` değeri büyük olan kalır. */
+function newest<T>(mine: Record<string, T>, theirs: Record<string, T>, time: (value: T) => number | undefined): Record<string, T> {
+  const out = {...mine};
+  for (const [key, value] of Object.entries(theirs)) {
+    if (out[key] === undefined || (time(value) ?? 0) > (time(out[key]) ?? 0)) out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * Bir içeriğin kaydı iki cihazda da varsa yenisi kalır, bölümler ise tek tek birleşir:
+ * telefonda 1-5. bölümü, televizyonda 6. bölümü izleyen altısını da izlemiş görünür.
+ */
+function mergeHistory(mine: unknown, theirs: unknown): Record<string, HistoryEntry> {
+  const out: Record<string, HistoryEntry> = {};
+  for (const entry of [...Object.values(record<HistoryEntry>(mine)), ...Object.values(record<HistoryEntry>(theirs))]) {
+    if (!entry.item?.title) continue;
+    const key = historyKey(entry.item);
+    const known = out[key];
+    const newer = known && (known.updatedAt ?? 0) >= (entry.updatedAt ?? 0) ? known : entry;
+    const episodes = newest<Progress>(record(known?.episodes), record(entry.episodes), p => p.updatedAt);
+    out[key] = {...newer, key, episodes};
   }
   return out;
 }
@@ -64,13 +94,18 @@ interface ListLike {
 
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('tr-TR') === b.trim().toLocaleLowerCase('tr-TR');
 
+function validLists(value: unknown): ListLike[] {
+  if (!Array.isArray(value)) return [];
+  return (value as Partial<ListLike>[]).filter(
+    (l): l is ListLike => typeof l?.id === 'string' && typeof l.name === 'string' && Array.isArray(l.entries),
+  );
+}
+
 function mergeLists(mine: unknown, theirs: unknown): ListLike[] {
-  const a = Array.isArray(mine) ? (mine as ListLike[]) : [];
-  const b = Array.isArray(theirs) ? (theirs as ListLike[]) : [];
-  const out = a.map(l => ({...l, entries: [...l.entries]}));
-  for (const list of b) {
+  const out = validLists(mine).map(l => ({...l, entries: [...l.entries]}));
+  for (const list of validLists(theirs)) {
     // Same list (same id, e.g. "Sonra izle", or same name): add the missing titles.
-    const target = out.find(l => l.id === list.id || sameName(l.name, list.name));
+    const target = out.find(l => l.id === list.id) ?? out.find(l => sameName(l.name, list.name));
     if (!target) {
       out.push(list);
       continue;
@@ -83,24 +118,72 @@ function mergeLists(mine: unknown, theirs: unknown): ListLike[] {
   return out;
 }
 
+/** Aynı gün iki yerde de varsa büyük olan kalır; toplansaydı yedeği geri yüklemek süreyi ikiye katlardı. */
+function mergeStats(mine: unknown, theirs: unknown): StatsStore {
+  const a = record<Record<string, never>>(mine);
+  const b = record<Record<string, never>>(theirs);
+  const days = {...record<StatsStore['days'][string]>(a.days)};
+  for (const [day, totals] of Object.entries(record<StatsStore['days'][string]>(b.days))) {
+    const own = days[day];
+    days[day] = {
+      movie: Math.max(own?.movie ?? 0, totals.movie ?? 0),
+      series: Math.max(own?.series ?? 0, totals.series ?? 0),
+      live: Math.max(own?.live ?? 0, totals.live ?? 0),
+    };
+  }
+  return {days, titles: newest(record<StatsStore['titles'][string]>(a.titles), record(b.titles), t => t.seconds)};
+}
+
+interface PersonLike {
+  known?: string[];
+  checkedAt?: number;
+}
+
+function mergePeople(mine: unknown, theirs: unknown): Record<string, PersonLike> {
+  const a = record<PersonLike>(mine);
+  const b = record<PersonLike>(theirs);
+  const out = newest(a, b, p => p.checkedAt);
+  // İki cihazda haber verilmiş yapımlar birleşir; yoksa aynı yapım yeniden bildirilirdi.
+  for (const id of Object.keys(out)) out[id] = {...out[id], known: [...new Set([...(a[id]?.known ?? []), ...(b[id]?.known ?? [])])]};
+  return out;
+}
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : []);
+
+/** Bir parçanın bu cihazdaki ve gelen değerini birleştirir. */
+const MERGE: Record<Part, (mine: unknown, theirs: unknown) => unknown> = {
+  history: mergeHistory,
+  lists: mergeLists,
+  follow: (a, b) => newest(record<{checkedAt?: number}>(a), record(b), f => f.checkedAt),
+  favorites: (a, b) => [...new Set([...strings(a), ...strings(b)])],
+  tastes: (a, b) => newest(record<{at?: number}>(a), record(b), t => t.at),
+  people: mergePeople,
+  stats: mergeStats,
+  // Zaman bilgisi olmayan tercihlerde bu cihazdaki kalır, eksikler gelir.
+  audioPref: (a, b) => ({...record(b), ...record(a)}),
+  intros: (a, b) => ({...record(b), ...record(a)}),
+};
+
 /** Merges a received packet into this device and returns what came in. Throws on a foreign packet. */
 export function applyPacket(raw: string): {titles: number; lists: number} {
-  const packet = JSON.parse(raw) as Packet;
-  if (packet?.format !== FORMAT || !packet.data) throw new Error('Bu bir Özgürce İzle aktarımı değil');
+  let packet: Partial<Packet> | null = null;
+  try {
+    packet = JSON.parse(raw) as Partial<Packet> | null;
+  } catch {
+    /* aşağıda anlaşılır bir hata verilir */
+  }
+  if (packet?.format !== FORMAT || !packet.data || typeof packet.data !== 'object') {
+    throw new Error('Bu bir Özgürce İzle aktarımı değil');
+  }
   const {data} = packet;
-  const history = mergeByTime(read(KEYS.history), data.history, 'updatedAt');
-  const lists = mergeLists(read(KEYS.lists), data.lists);
-  const follow = mergeByTime(read(KEYS.follow), data.follow, 'checkedAt');
-  const mineFav = (read(KEYS.favorites) as string[] | null) ?? [];
-  const theirFav = Array.isArray(data.favorites) ? (data.favorites as string[]) : [];
-  const favorites = [...new Set([...mineFav, ...theirFav])];
-  window.localStorage.setItem(scopedKey(KEYS.history), JSON.stringify(history));
-  window.localStorage.setItem(scopedKey(KEYS.lists), JSON.stringify(lists));
-  window.localStorage.setItem(scopedKey(KEYS.follow), JSON.stringify(follow));
-  window.localStorage.setItem(scopedKey(KEYS.favorites), JSON.stringify(favorites));
+  // Önce hepsi birleştirilir, sonra yazılır: bozuk bir parça yarım aktarım bırakmasın.
+  const merged = (Object.keys(KEYS) as Part[])
+    .filter(part => data[part] !== undefined && data[part] !== null)
+    .map(part => [KEYS[part], JSON.stringify(MERGE[part](read(KEYS[part]), data[part]))] as const);
+  for (const [key, value] of merged) window.localStorage.setItem(scopedKey(key), value);
   return {
-    titles: Object.keys((data.history as object | undefined) ?? {}).length,
-    lists: Array.isArray(data.lists) ? data.lists.length : 0,
+    titles: Object.keys(record(data.history)).length,
+    lists: validLists(data.lists).length,
   };
 }
 

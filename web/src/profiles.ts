@@ -29,6 +29,8 @@ const SCOPED_KEYS = new Set([
   'ozgurceizle.tastes.v1',
   'ozgurceizle.audioPref.v1',
   'ozgurceizle.recentSearches.v1',
+  // Rastgele seçimin süzgeçleri.
+  'ozgurceizle.randomFilters.v1',
   // Son oynatma hızı (film / dizi / canlı ayrı).
   'ozgurceizle.playbackRate.v1',
   // Altyazı görünümü, kalite sınırı ve dil / bildirim tercihleri de profil başına.
@@ -39,6 +41,8 @@ const SCOPED_KEYS = new Set([
   'ozgurceizle.liveHidden.v1',
   'ozgurceizle.liveRecent.v1',
   'ozgurceizle.liveReminders.v1',
+  // İzlenenlerin Trakt'a gönderilmesi: hesap cihazda ortak, izin profil başına.
+  'ozgurceizle.trakt.scrobble.v1',
 ]);
 
 export type AvatarStyle = 'adventurer' | 'bottts' | 'funEmoji' | 'lorelei' | 'thumbs' | 'bigSmile';

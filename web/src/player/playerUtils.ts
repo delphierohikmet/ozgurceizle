@@ -78,6 +78,17 @@ function parseVttTime(value: string | undefined): number {
   return Number.NaN;
 }
 
+const VTT_ENTITIES: Record<string, string> = {amp: '&', lt: '<', gt: '>', nbsp: '\u00a0', lrm: '\u200e', rlm: '\u200f', quot: '"', apos: "'"};
+
+/** WebVTT metnindeki kaçışlar ("Tom &amp; Jerry"); altyazı düz metin çizildiği için burada çözülür. */
+function decodeVttEntities(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (whole, dec?: string, hex?: string, name?: string) => {
+    if (name) return VTT_ENTITIES[name.toLowerCase()] ?? whole;
+    const code = dec ? Number(dec) : Number.parseInt(hex ?? '', 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
 export function parseWebVTT(vttText: string): SubtitleCue[] {
   const cues: SubtitleCue[] = [];
   const lines = String(vttText || '').replace(/\r\n|\r/g, '\n').split('\n');
@@ -93,7 +104,7 @@ export function parseWebVTT(vttText: string): SubtitleCue[] {
       i += 1;
       let text = '';
       while (i < lines.length && (lines[i] ?? '').trim() !== '') {
-        text += (text ? '\n' : '') + (lines[i] ?? '').replace(/<[^>]*>/g, '').trim();
+        text += (text ? '\n' : '') + decodeVttEntities((lines[i] ?? '').replace(/<[^>]*>/g, '')).trim();
         i += 1;
       }
       if (Number.isFinite(start) && Number.isFinite(end) && text) cues.push({ start, end, text });
@@ -140,7 +151,8 @@ const LANGUAGES: Array<[string, string]> = [
 /** "English [Forced]" → "İngilizce · Zorunlu"; "tr" → "Türkçe". */
 export function languageLabel(value: string | undefined): string {
   const raw = String(value || '').trim();
-  const lower = raw.toLocaleLowerCase('tr-TR');
+  // Dil adları İngilizce gelir: Türkçe küçültme "Italian"ı "ıtalian" yapar, eşleşme kaçardı.
+  const lower = raw.toLowerCase();
   const iso = ISO_NAMES[lower];
   if (iso) return iso;
   const forced = lower.includes('forced');

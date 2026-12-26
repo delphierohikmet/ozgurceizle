@@ -28,17 +28,17 @@ function canUseDiscord(): boolean {
 
 /**
  * Resolves a public HTTPS image URL for Discord Rich Presence.
- * Unwraps local proxy URLs (`http://127.0.0.1:<port>/img?url=...`) and falls
+ * Unwraps local proxy URLs (`http://127.0.0.1:<port>/img?k=…&u=...`) and falls
  * back to the app icon so Discord never displays a broken `?` placeholder.
  */
-function resolveDiscordImage(raw?: string): string {
+export function resolveDiscordImage(raw?: string): string {
   if (!raw) return DEFAULT_DISCORD_IMAGE;
   const trimmed = raw.trim();
   if (!trimmed) return DEFAULT_DISCORD_IMAGE;
   try {
     const parsed = new URL(trimmed);
     if ((parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost') && parsed.pathname.includes('/img')) {
-      const inner = parsed.searchParams.get('url')?.trim();
+      const inner = parsed.searchParams.get('u')?.trim();
       if (inner && inner.startsWith('https://')) return inner;
     }
     if (parsed.protocol === 'https:') return trimmed;

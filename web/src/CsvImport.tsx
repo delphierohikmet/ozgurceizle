@@ -11,8 +11,8 @@ import {UploadSimple} from '@phosphor-icons/react';
 import type {MediaItem} from './api';
 import {markWatched} from './history';
 import {WATCH_LATER_ID, addToList} from './lists';
-import {fold} from './robot';
 import {setTaste} from './tastes';
+import {titleKey} from './titleKey';
 
 interface Row {
   title: string;
@@ -100,8 +100,6 @@ function readRows(text: string, fileName: string): {rows: Row[]; kind: Kind; sou
   return null;
 }
 
-const cleanTitle = (text: string | null | undefined) => fold(text ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
-
 /**
  * Katalog bir kez sadeleştirilmiş başlığa göre dizinlenir; her satır için tüm
  * kataloğu baştan katlamak (binlerce satır × binlerce içerik) arayüzü kilitliyordu.
@@ -115,14 +113,14 @@ function indexCatalog(catalog: MediaItem[]): Map<string, MediaItem[]> {
     else if (!bucket.includes(item)) bucket.push(item);
   };
   for (const item of catalog) {
-    add(cleanTitle(item.title), item);
-    add(cleanTitle(item.originalTitle), item);
+    add(titleKey(item.title), item);
+    add(titleKey(item.originalTitle), item);
   }
   return index;
 }
 
 function findInCatalog(index: Map<string, MediaItem[]>, row: Row): MediaItem | null {
-  const wanted = cleanTitle(row.title);
+  const wanted = titleKey(row.title);
   if (!wanted) return null;
   return (
     index.get(wanted)?.find(item => {

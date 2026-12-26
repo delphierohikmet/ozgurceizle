@@ -38,6 +38,7 @@ import {
   requestDeviceCode,
   setTraktClientId,
   setTraktClientSecret,
+  setTraktScrobble,
   useTraktState,
 } from './trakt';
 import type {TraktDeviceCode} from './trakt';
@@ -401,6 +402,14 @@ export function SettingsDialog({
           )}
           {traktError && <Banner status="error" title="Trakt hatası" description={traktError} collapsible={false} />}
           {traktNote && <Banner status="success" title="Trakt" description={traktNote} collapsible={false} />}
+          {trakt.connected && (
+            <Switch
+              label="İzlediklerimi Trakt’a gönder"
+              description="Bu profilde oynattığın film ve bölümler Trakt hesabına işlenir. Canlı TV gönderilmez."
+              value={trakt.scrobble}
+              onChange={setTraktScrobble}
+            />
+          )}
           {trakt.connected ? (
             <HStack gap={2} vAlign="center" wrap="wrap">
               <Button

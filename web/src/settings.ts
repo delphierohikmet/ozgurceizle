@@ -107,7 +107,8 @@ const DEFAULTS: Settings = {
   picture: DEFAULT_PICTURE,
   videoFit: 'smart',
   density: 'normal',
-  discordPresence: true,
+  // İzlenen içerik herkese görünür: kullanıcı kendisi açar.
+  discordPresence: false,
   discordClientId: '',
 };
 
@@ -141,7 +142,7 @@ function load(): Settings {
       videoFit: saved.videoFit === 'fit' || saved.videoFit === 'fill' ? saved.videoFit : 'smart',
       language: saved.language === 'en' ? 'en' : 'tr',
       hiddenProviders: Array.isArray(saved.hiddenProviders) ? saved.hiddenProviders : [],
-      discordPresence: typeof saved.discordPresence === 'boolean' ? saved.discordPresence : true,
+      discordPresence: saved.discordPresence === true,
       discordClientId: typeof saved.discordClientId === 'string' ? saved.discordClientId : '',
       audioDelayMs: numberIn(saved.audioDelayMs, 0, 500, 0),
       audioBalance: numberIn(saved.audioBalance, -1, 1, 0),

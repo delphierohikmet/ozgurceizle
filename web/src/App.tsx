@@ -72,6 +72,7 @@ import {useOzgurceizle} from './useOzgurceizle';
 import {hideSplash} from './splash';
 import {reloadSettings, useSettings} from './settings';
 import {useT} from './i18n';
+import {titleKey} from './titleKey';
 import {fold, ratingOf, yearOf} from './robot';
 import {GENRES, metaOf, useMetaVersion} from './meta';
 import {MediaGrid} from './MediaGrid';
@@ -187,16 +188,6 @@ function readSortOrder(): string {
   }
 }
 const TMDB_ARTWORK_CACHE_KEY = 'ozgurceizle:tmdb-artwork:v3';
-
-function normalizeArtworkKey(text: string): string {
-  return text
-    .toLocaleLowerCase('tr-TR')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ı/g, 'i')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
 
 function readOriginalLanguages(): Record<string, string> {
   try {
@@ -322,7 +313,7 @@ export function App() {
       }
       if (originFilter !== 'all' && isLocal(item) !== (originFilter === 'local')) return false;
       if (languageFilter !== 'all') {
-        const key = `${item.mediaType}|${normalizeArtworkKey(item.originalTitle || item.title)}|${item.year ?? ''}`;
+        const key = `${item.mediaType}|${titleKey(item.originalTitle || item.title)}|${item.year ?? ''}`;
         const lang = originalLanguages[key] ?? (isLocal(item) ? 'tr' : null);
         if (lang !== languageFilter) return false;
       }

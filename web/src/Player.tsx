@@ -48,6 +48,7 @@ import {FPS, LISTEN_SECONDS, createPrinter, findTemplateStart, forgetTemplate, i
 import {episodeKey as historyEpisodeKey} from './history';
 import {SLEEP_MINUTES, getSleepTimer, setSleepTimer, useSleepTimer} from './sleep';
 import {getSettings} from './settings';
+import {createScrobbler} from './trakt';
 import {clearDiscordPresence, updateDiscordPresence} from './discordPresence';
 import {formatTime} from './player/playerUtils';
 import {isAndroid} from './tv';
@@ -401,6 +402,19 @@ export function Player({
     }
     lastPosition.current.savedAt = Date.now();
   }, [historyItem, episode, randomStart]);
+  /* Trakt: kullanıcı açtıysa izlenen film / bölüm bildirilir. Rastgele modda biraz izlenince başlar. */
+  const scrobbler = useMemo(() => (historyItem && !isLive ? createScrobbler(historyItem, episode) : null), [historyItem, episode, isLive]);
+  const reportScrobble = useCallback(
+    (playing: boolean, time: number, duration: number) => {
+      if (randomStart && lastPosition.current.watched < RANDOM_RECORD_AFTER_S) return;
+      scrobbler?.update(playing, time, duration);
+    },
+    [scrobbler, randomStart],
+  );
+  useEffect(
+    () => () => scrobbler?.stop(lastPosition.current.time, lastPosition.current.duration),
+    [scrobbler],
+  );
   const discordLastSent = useRef(0);
   const discordImage =
     art?.backdrop ?? (tmdb?.posterPath ? tmdbImage(tmdb.posterPath, 'w500') : undefined) ?? historyItem?.poster ?? series?.poster;
@@ -467,8 +481,9 @@ export function Player({
       setInCredits(Boolean(nextEpisode) && duration > 120 && time >= creditsAt && duration - time > 1);
       if (Date.now() - lastPosition.current.savedAt >= SAVE_INTERVAL_MS) saveProgress();
       pushDiscord(true, time, duration);
+      if (delta > 0) reportScrobble(true, time, duration);
     },
-    [saveProgress, pushDiscord, historyItem, episode, title, variant, intro, nextEpisode, isLive],
+    [saveProgress, pushDiscord, reportScrobble, historyItem, episode, title, variant, intro, nextEpisode, isLive],
   );
   const onStateChange = useCallback(
     (playing: boolean, time: number) => {
@@ -480,8 +495,9 @@ export function Player({
       }
       lastPosition.current.time = time;
       saveProgress();
+      reportScrobble(false, time, lastPosition.current.duration);
     },
-    [saveProgress, pushDiscord],
+    [saveProgress, pushDiscord, reportScrobble],
   );
   useEffect(() => () => saveProgress(), [saveProgress]);
 

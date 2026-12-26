@@ -33,7 +33,7 @@ function set(next: IptvLibraryState) {
 
 /** Lists change → the archive is loaded again. */
 function signature(lists: IptvListConfig[]): string {
-  return JSON.stringify(lists.map(l => (l.kind === 'm3u' ? [l.id, l.url, l.text.length] : [l.id, l.server, l.username])));
+  return JSON.stringify(lists.map(l => (l.kind === 'm3u' ? [l.id, l.url, l.text] : [l.id, l.server, l.username, l.password])));
 }
 
 export function loadIptvLibrary(forceRefresh = false): Promise<IptvLibraryState> {

@@ -9,6 +9,7 @@ import type {EpisodeItem, MediaItem} from './api';
 import {readStorage, writeStorage} from './player/playerUtils';
 import {scopedKey} from './profiles';
 import {proxySession, toSession} from './proxyUrl';
+import {titleKey} from './titleKey';
 
 const STORAGE_KEY = 'ozgurceizle.history.v1';
 const MAX_ENTRIES = 80;
@@ -38,22 +39,12 @@ export interface HistoryEntry extends Progress {
 
 type Store = Record<string, HistoryEntry>;
 
-function normalize(raw: string): string {
-  return raw
-    .toLocaleLowerCase('tr-TR')
-    .replace(/ı/g, 'i')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
 /**
  * Yıl anahtara girmez: dizinin ayrıntı sayfası yılı kataloğdakinden farklı
  * (ya da boş) verebiliyor, o zaman kart ile kayıt eşleşmezdi.
  */
 export function historyKey(item: MediaItem): string {
-  return `${item.mediaType}|${normalize(item.title)}`;
+  return `${item.mediaType}|${titleKey(item.title)}`;
 }
 
 /** Sezon/bölüm numarası varsa onu kullanır; böylece başka siteden açılan aynı bölüm de eşleşir. */
@@ -63,14 +54,24 @@ export function episodeKey(ep: EpisodeItem): string {
 
 /* ------------------------------------------------------------- depolama */
 
-let store: Store = readStorage<Store>(
-  STORAGE_KEY,
-  raw => {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Store) : undefined;
-  },
-  {},
-);
+/**
+ * Kayıtlı geçmişi okur. Anahtar kuralı değiştiyse (Latin dışı başlıklar eskiden hep
+ * aynı boş anahtara düşüyordu) kayıt bugünkü anahtarına taşınır; bozuk kayıt atılır.
+ */
+function parseStore(raw: string): Store | undefined {
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+  const out: Store = {};
+  for (const entry of Object.values(parsed as Store)) {
+    if (!entry?.item?.title) continue;
+    const key = historyKey(entry.item);
+    if (out[key] && out[key].updatedAt >= entry.updatedAt) continue;
+    out[key] = {...entry, key, episodes: entry.episodes ?? {}};
+  }
+  return out;
+}
+
+let store: Store = readStorage<Store>(STORAGE_KEY, parseStore, {});
 const listeners = new Set<() => void>();
 
 function commit(next: Store) {
@@ -91,7 +92,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', e => {
     if (e.key !== scopedKey(STORAGE_KEY)) return;
     try {
-      store = e.newValue ? (JSON.parse(e.newValue) as Store) : {};
+      store = (e.newValue && parseStore(e.newValue)) || {};
     } catch {
       store = {};
     }
@@ -177,10 +178,32 @@ export function markWatched(item: MediaItem, only: EpisodeItem[] = []) {
     key,
     item: {...item, episodes: []},
     episode: last ?? previous?.episode ?? null,
-    next: lastIndex >= 0 ? list[lastIndex + 1] ?? null : null,
+    // Sonraki bölümlerden bir kısmı zaten izlendiyse (S2'deyken S1'i işaretlemek) onların ardından sürer.
+    next: lastIndex >= 0 ? list.slice(lastIndex + 1).find(e => !episodes[episodeKey(e)]?.finished) ?? null : null,
     episodes,
   };
   commit({...store, [key]: entry});
+}
+
+/**
+ * Başka bir hizmette (Trakt) izlenmiş bölümler. Bölüm listesi elde olmadığından sıradaki
+ * bölüm dışarıdan verilir; `next` boşsa dizi bitmiş sayılır. Bu cihazdaki kayıt daha
+ * ilerideyse kalınan yer korunur, yalnızca eksik bölüm işaretleri eklenir.
+ */
+export function importWatchedEpisodes(item: MediaItem, watched: EpisodeItem[], next: EpisodeItem | null) {
+  if (watched.length === 0) return;
+  const key = historyKey(item);
+  const previous = store[key];
+  const done: Progress = {position: 1, duration: 1, finished: true, updatedAt: previous?.updatedAt ?? Date.now()};
+  const imported = Object.fromEntries(watched.map(ep => [episodeKey(ep), done]));
+  const episodes = {...imported, ...(previous?.episodes ?? {})};
+  const last = [...watched].sort((a, b) => a.season - b.season || a.episode - b.episode).at(-1)!;
+  const mine = previous?.episode;
+  if (previous && mine && (mine.season > last.season || (mine.season === last.season && mine.episode >= last.episode))) {
+    commit({...store, [key]: {...previous, episodes}});
+    return;
+  }
+  commit({...store, [key]: {...done, key, item: {...item, episodes: []}, episode: last, next, episodes: {...episodes, [episodeKey(last)]: done}}});
 }
 
 /** Bölümlerin izleme bilgisini siler (izlenmedi yapar). */
@@ -190,7 +213,29 @@ export function unmarkEpisodes(item: MediaItem, only: EpisodeItem[]) {
   if (!previous) return;
   const episodes = {...(previous.episodes ?? {})};
   for (const ep of only) delete episodes[episodeKey(ep)];
-  commit({...store, [key]: {...previous, episodes}});
+  if (Object.keys(episodes).length === 0) {
+    forgetEntry(key);
+    return;
+  }
+  if (!previous.episode || episodes[episodeKey(previous.episode)]) {
+    commit({...store, [key]: {...previous, episodes}});
+    return;
+  }
+  // Kalınan bölümün işareti silindi: işareti duran en ileri bölüme dönülür. Yoksa dizi,
+  // son bölümü "izlenmedi" yapılsa da bitmiş görünmeyi sürdürürdü.
+  const list = sortedEpisodes(item);
+  let lastIndex = list.length - 1;
+  while (lastIndex >= 0 && !episodes[episodeKey(list[lastIndex]!)]) lastIndex -= 1;
+  if (lastIndex < 0) {
+    forgetEntry(key);
+    return;
+  }
+  const episode = list[lastIndex]!;
+  const progress = episodes[episodeKey(episode)]!;
+  commit({
+    ...store,
+    [key]: {...previous, ...progress, episode, next: progress.finished ? list[lastIndex + 1] ?? null : null, episodes},
+  });
 }
 
 /** Kaydı tamamen siler ("Devam et" listesinden kaldırır). */

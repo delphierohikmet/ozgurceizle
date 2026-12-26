@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {RefObject} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import type {MediaItem} from './api';
+import {titleKey} from './titleKey';
 import {isWebApiEnabled, webApiCall} from './webApi';
 
 /**
@@ -142,18 +143,8 @@ if (typeof window !== 'undefined') {
   });
 }
 
-function normalize(text: string): string {
-  return text
-    .toLocaleLowerCase('tr-TR')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ı/g, 'i')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
 function keyOf(item: MediaItem): string {
-  return `${item.mediaType}|${normalize(item.originalTitle || item.title)}|${item.year ?? ''}`;
+  return `${item.mediaType}|${titleKey(item.originalTitle || item.title)}|${item.year ?? ''}`;
 }
 
 // ── Arama ──────────────────────────────────────────────────────────────
@@ -223,12 +214,12 @@ async function find(item: MediaItem): Promise<SearchResult | null> {
   const isSeries = item.mediaType === 'series';
   const year = extractYearFromItem(item);
   const names = candidateNames(item);
-  const wanted = new Set(names.map(normalize));
+  const wanted = new Set(names.map(titleKey));
   const path = isSeries ? '/search/tv' : '/search/movie';
   const yearParam = isSeries ? 'first_air_date_year' : 'year';
   const yearOfResult = (r: SearchResult) => parseInt((isSeries ? r.first_air_date : r.release_date) ?? '', 10) || 0;
   const resultNames = (r: SearchResult) =>
-    [r.title, r.name, r.original_title, r.original_name].filter((n): n is string => !!n).map(normalize);
+    [r.title, r.name, r.original_title, r.original_name].filter((n): n is string => !!n?.trim()).map(titleKey);
   const exactNameMatches = (r: SearchResult) => resultNames(r).some(n => wanted.has(n));
   const closeNameMatches = (r: SearchResult) =>
     resultNames(r).some(rn => [...wanted].some(w => strongOverlap(w, rn)));
