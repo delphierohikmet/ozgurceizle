@@ -22,6 +22,8 @@ use tokio::sync::Mutex;
 const PAGE: &str = include_str!("tvpage.html");
 /// A TV that has not asked for a while counts as gone.
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(8);
+/// Forgotten altogether after this long.
+const CLIENT_FORGET: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,6 +56,8 @@ struct TvState {
     code: Option<String>,
     seq: u64,
     media: Option<TvMedia>,
+    /// `seq` at which `media` was sent: the same video sent again must start again.
+    media_seq: u64,
     command: Option<(u64, String, f64)>,
     clients: HashMap<String, TvClient>,
 }
@@ -127,6 +131,8 @@ async fn state(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let mut s = STATE.lock().await;
+    s.clients
+        .retain(|_, c| c.last_seen.is_some_and(|t| t.elapsed() < CLIENT_FORGET));
     let client = s.clients.entry(q.id.clone()).or_insert_with(|| TvClient {
         id: q.id.clone(),
         name: device_name(ua),
@@ -141,7 +147,8 @@ async fn state(
         .command
         .clone()
         .map(|(seq, action, seconds)| json!({"seq": seq, "action": action, "seconds": seconds}));
-    Json(json!({"seq": s.seq, "media": media, "command": command})).into_response()
+    Json(json!({"seq": s.seq, "media": media, "mediaSeq": s.media_seq, "command": command}))
+        .into_response()
 }
 
 #[derive(Deserialize)]
@@ -195,6 +202,7 @@ pub async fn clients() -> Vec<TvClient> {
 pub async fn play(media: TvMedia) {
     let mut s = STATE.lock().await;
     s.seq += 1;
+    s.media_seq = s.seq;
     if let Some(c) = s.clients.get_mut(&media.target) {
         c.state = "LOADING".into();
         c.position = media.start_at;

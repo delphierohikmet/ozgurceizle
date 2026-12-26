@@ -65,7 +65,7 @@
     try { localStorage.setItem('oz-tv-id', id); } catch (e) {}
   }
 
-  var lastSeq = -1, lastCommand = -1, currentUrl = null, current = null, hls = null, hlsLoading = null;
+  var lastSeq = -1, lastCommand = -1, loadedSeq = -1, recoveries = 0, current = null, hls = null, hlsLoading = null;
   var errorText = null, barTimer = null;
 
   function show(which) {
@@ -93,6 +93,9 @@
     hlsLoading = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+      // The file must be exactly the published one; a changed copy is not run.
+      s.integrity = 'sha384-9v3HcdYrO3D+OPDTjZ40RXocgE4GtXVCd3/mCS62JsM93JXgI1afJVuwjFvsu6ni';
+      s.crossOrigin = 'anonymous';
       s.onload = resolve;
       s.onerror = function () { reject(new Error('hls.js yüklenemedi')); };
       document.head.appendChild(s);
@@ -124,7 +127,6 @@
     video.removeAttribute('src');
     video.load();
     current = null;
-    currentUrl = null;
     show('idle');
   }
 
@@ -132,7 +134,7 @@
     if (hls) { hls.destroy(); hls = null; }
     errorText = null;
     current = media;
-    currentUrl = media.url;
+    recoveries = 0;
     document.getElementById('loadingTitle').textContent = media.title;
     show('loading');
     var started = false;
@@ -157,7 +159,17 @@
         }
         hls = new window.Hls({ maxBufferLength: 60 });
         hls.on(window.Hls.Events.ERROR, function (_, data) {
-          if (data && data.fatal) fail('Yayın kesildi (' + (data.details || data.type) + ').');
+          if (!data || !data.fatal) return;
+          // A short network drop or a decoding hiccup: try to go on a few times first.
+          if (recoveries < 4 && data.type === window.Hls.ErrorTypes.NETWORK_ERROR && video.readyState > 0) {
+            recoveries += 1;
+            setTimeout(function () { if (hls) hls.startLoad(); }, 1500 * recoveries);
+          } else if (recoveries < 4 && data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+            recoveries += 1;
+            hls.recoverMediaError();
+          } else {
+            fail('Yayın kesildi (' + (data.details || data.type) + ').');
+          }
         });
         hls.loadSource(media.url);
         hls.attachMedia(video);
@@ -191,7 +203,7 @@
         }
         if (s.seq !== lastSeq) {
           lastSeq = s.seq;
-          if (s.media && s.media.url !== currentUrl) load(s.media);
+          if (s.media && s.mediaSeq !== loadedSeq) { loadedSeq = s.mediaSeq; load(s.media); }
           else if (!s.media && current) stop();
           apply(s.command);
         }

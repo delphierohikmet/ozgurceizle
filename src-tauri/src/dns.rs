@@ -85,6 +85,16 @@ async fn system_lookup(host: &str) -> Option<Vec<IpAddr>> {
     (!ips.is_empty()).then_some(ips)
 }
 
+/// Names only the user's own network can answer (`nas`, `tvheadend.local`):
+/// asking a public resolver would fail, and tell it about the user's devices.
+fn is_local_name(host: &str) -> bool {
+    let host = host.trim_end_matches('.');
+    !host.contains('.')
+        || [".localhost", ".local", ".lan", ".internal", ".home.arpa"]
+            .iter()
+            .any(|suffix| host.ends_with(suffix))
+}
+
 pub async fn resolve_host(host: &str) -> Option<Vec<IpAddr>> {
     let key = host.to_ascii_lowercase();
     if let Some((ips, expires)) = CACHE.lock().ok()?.get(&key).cloned() {
@@ -92,7 +102,7 @@ pub async fn resolve_host(host: &str) -> Option<Vec<IpAddr>> {
             return Some(ips);
         }
     }
-    if key == "localhost" || key.ends_with(".localhost") {
+    if is_local_name(&key) {
         return system_lookup(host).await;
     }
     let (ips, ttl) = match doh_lookup(&key).await {
@@ -121,5 +131,26 @@ impl Resolve for DohResolver {
                 None => Err(format!("could not resolve {host}").into()),
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn home_network_names_stay_home() {
+        for local in [
+            "localhost",
+            "nas",
+            "tvheadend.local",
+            "tv.lan.",
+            "a.home.arpa",
+        ] {
+            assert!(is_local_name(local), "{local}");
+        }
+        for public in ["example.com", "local.example.com", "1.1.1.1"] {
+            assert!(!is_local_name(public), "{public}");
+        }
     }
 }

@@ -152,9 +152,7 @@ interface TvPageSettings {
 
 function newCode(): string {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-  let out = '';
-  for (let i = 0; i < 6; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
+  return Array.from(crypto.getRandomValues(new Uint32Array(6)), n => chars[n % chars.length]).join('');
 }
 
 let tvSettings: TvPageSettings = readStorage<TvPageSettings>(

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -482,19 +482,13 @@ fn parse_http_url(raw: Option<&str>) -> Option<Url> {
         return None;
     }
     let u = Url::parse(s).ok()?;
-    if matches!(u.scheme(), "http" | "https") && is_public_host(&u) {
+    if matches!(u.scheme(), "http" | "https") && is_allowed_target(&u) {
         Some(u)
     } else {
         None
     }
 }
 
-/// False for addresses inside this machine or the local network (127.x,
-/// 10.x, 192.168.x, link-local, `localhost` …). Streams always come from the
-/// internet; the proxy must not become a way into the user's LAN.
-///
-/// Only literal addresses are checked: a public name that resolves to a
-/// private address is not caught here.
 /// Test-only: the Range tests run a fake video host on one loopback port.
 /// Only those exact ports are let through, so the LAN tests still see 127.x
 /// refused. A list, not one port: tests run side by side, each with its host.
@@ -507,6 +501,51 @@ fn allow_test_host(listener: &tokio::net::TcpListener) {
     TEST_LOOPBACK_PORTS.lock().unwrap().push(port);
 }
 
+/// Hosts of IPTV lists the user typed in themselves. A TV server at home
+/// (Tvheadend, HDHomeRun, Threadfin …) has a local address, and its list
+/// points back at it. An address that merely appears in a downloaded list
+/// never gets in here.
+static USER_HOSTS: Lazy<Mutex<HashSet<String>>> = Lazy::new(Default::default);
+
+/// Key in [`USER_HOSTS`]. On the local network any port of the host counts
+/// (HDHomeRun lists on 80 and streams on 5004); on this machine only the port
+/// that was typed, since other programs listen on the others.
+fn user_host_key(u: &Url) -> Option<String> {
+    let host = u.host_str()?.to_ascii_lowercase();
+    let is_this_machine = host == "localhost" || host.starts_with("127.") || host == "[::1]";
+    Some(if is_this_machine {
+        format!("{host}:{}", u.port_or_known_default()?)
+    } else {
+        host
+    })
+}
+
+/// Lets the proxy play from the server of a list address the user entered.
+pub fn allow_user_host(list_url: &str) {
+    if let Some(key) = Url::parse(list_url.trim())
+        .ok()
+        .as_ref()
+        .and_then(user_host_key)
+    {
+        if let Ok(mut hosts) = USER_HOSTS.lock() {
+            hosts.insert(key);
+        }
+    }
+}
+
+/// Whether the proxy may fetch from this address: a public host, or a home
+/// server the user added as an IPTV source.
+fn is_allowed_target(u: &Url) -> bool {
+    is_public_host(u)
+        || user_host_key(u).is_some_and(|k| USER_HOSTS.lock().is_ok_and(|h| h.contains(&k)))
+}
+
+/// False for addresses inside this machine or the local network (127.x,
+/// 10.x, 192.168.x, link-local, `localhost` …). Streams come from the
+/// internet; the proxy must not become a way into the user's LAN.
+///
+/// Only literal addresses are checked: a public name that resolves to a
+/// private address is not caught here.
 fn is_public_host(u: &Url) -> bool {
     use std::net::{Ipv4Addr, Ipv6Addr};
     use url::Host;
@@ -717,7 +756,17 @@ async fn handle_stream_proxy(
         .get(header::ACCEPT_RANGES)
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
-    let content_length = upstream.content_length();
+    // The answer to HEAD has no body, so the client reports a length of 0 for
+    // it; the size of the file is in the header.
+    let content_length = if req_method == reqwest::Method::HEAD {
+        upstream
+            .headers()
+            .get(header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse().ok())
+    } else {
+        upstream.content_length()
+    };
 
     let target_lower = target_str.to_ascii_lowercase();
     let ct_lower = content_type.to_ascii_lowercase();
@@ -816,8 +865,6 @@ async fn handle_stream_proxy(
     resp
 }
 
-/// "bytes=100-199" → (100, Some(199)), "bytes=100-" → (100, None). Suffix
-/// ("bytes=-500") and multi-part ranges are left to the host.
 #[derive(Deserialize)]
 struct LocalQuery {
     f: Option<String>,
@@ -898,6 +945,8 @@ async fn handle_local_file(
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
+/// "bytes=100-199" → (100, Some(199)), "bytes=100-" → (100, None). Suffix
+/// ("bytes=-500") and multi-part ranges are left to the host.
 fn parse_range(value: &str) -> Option<(u64, Option<u64>)> {
     let spec = value.trim().strip_prefix("bytes=")?;
     if spec.contains(',') {
@@ -1715,7 +1764,7 @@ fn media_segments(manifest: &str, base: &Url) -> Vec<String> {
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .filter_map(|l| base.join(l).ok())
-        .filter(is_public_host)
+        .filter(is_allowed_target)
         .map(|u| u.as_str().to_string())
         .collect()
 }
@@ -1948,6 +1997,21 @@ mod tests {
                 "{good} should be allowed"
             );
         }
+    }
+
+    #[test]
+    fn home_server_the_user_added_is_allowed() {
+        let ok = |u: &str| parse_http_url(Some(u)).is_some();
+        assert!(!ok("http://192.168.77.7:5004/auto/v1"));
+        allow_user_host(" http://192.168.77.7/lineup.m3u ");
+        assert!(ok("http://192.168.77.7:5004/auto/v1"));
+        assert!(!ok("http://192.168.77.8/"));
+        // On this machine only the port that was typed.
+        allow_user_host("http://localhost:34400/m3u/list.m3u");
+        assert!(ok("http://localhost:34400/stream/1"));
+        assert!(!ok("http://localhost:34401/"));
+        assert!(!ok("http://localhost/"));
+        allow_user_host("not an address");
     }
 
     #[test]
@@ -2188,6 +2252,17 @@ mod memory_tests {
         assert_eq!(resp.status().as_u16(), 200);
         assert_eq!(resp.headers()["content-type"], "video/mp2t");
         assert_eq!(&resp.bytes().await.unwrap()[..], &video[..]);
+
+        // HEAD tells the size without sending the file.
+        let resp = client
+            .head(proxy.proxy_stream_url(&format!("{origin}/mi/video.m3u8"), None))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.headers()["content-length"].to_str().unwrap(),
+            video.len().to_string()
+        );
 
         let resp = client
             .get(proxy.proxy_stream_url(&format!("{origin}/plain"), None))
