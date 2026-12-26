@@ -15,14 +15,17 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use axum::extract::{Query, State};
+use axum::extract::{ConnectInfo, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Html;
+use axum::middleware::{self, Next};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{oneshot, Mutex};
+
+use crate::pinguard::{PinGuard, Verdict};
 
 const REMOTE_PORT_BASE: u16 = 47400;
 const REMOTE_PORT_SLOTS: u16 = 20;
@@ -92,6 +95,7 @@ pub type CommandEmitter = Arc<dyn Fn(RemoteCommand) + Send + Sync>;
 #[derive(Clone)]
 struct ServerState {
     pin: String,
+    guard: Arc<PinGuard>,
     emitter: CommandEmitter,
     sync_payload: Arc<Mutex<serde_json::Value>>,
     party: Arc<Mutex<PartyState>>,
@@ -127,18 +131,33 @@ pub fn random_pin() -> String {
     format!("{:06}", h.finish() % 1_000_000)
 }
 
-fn check_pin(expected: &str, headers: &HeaderMap, query: &PinQuery) -> bool {
-    if let Some(h) = headers.get("x-pin").and_then(|v| v.to_str().ok()) {
-        if h.trim() == expected {
-            return true;
-        }
+/// İsteğin taşıdığı PIN: `X-Pin` başlığı, yoksa adresteki `pin`.
+fn given_pin<'a>(headers: &'a HeaderMap, query: &'a PinQuery) -> &'a str {
+    headers
+        .get("x-pin")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .or(query.pin.as_deref())
+        .unwrap_or("")
+}
+
+/// Sayfanın kendisi dışındaki bütün uçların önündeki PIN kapısı (deneme sınırıyla).
+async fn require_pin(
+    State(st): State<ServerState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Query(query): Query<PinQuery>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let verdict = st
+        .guard
+        .check(peer.ip(), &st.pin, given_pin(request.headers(), &query));
+    match verdict {
+        Verdict::Ok => next.run(request).await,
+        Verdict::Wrong => StatusCode::FORBIDDEN.into_response(),
+        Verdict::Locked => StatusCode::TOO_MANY_REQUESTS.into_response(),
     }
-    if let Some(q) = query.pin.as_deref() {
-        if q.trim() == expected {
-            return true;
-        }
-    }
-    false
 }
 
 pub fn is_valid_action(action: &str) -> bool {
@@ -218,15 +237,7 @@ async fn handle_index() -> Html<&'static str> {
     Html(REMOTE_HTML)
 }
 
-async fn handle_cmd(
-    State(st): State<ServerState>,
-    headers: HeaderMap,
-    Query(q): Query<PinQuery>,
-    Json(cmd): Json<RemoteCommand>,
-) -> StatusCode {
-    if !check_pin(&st.pin, &headers, &q) {
-        return StatusCode::FORBIDDEN;
-    }
+async fn handle_cmd(State(st): State<ServerState>, Json(cmd): Json<RemoteCommand>) -> StatusCode {
     if !is_valid_command(&cmd) {
         return StatusCode::BAD_REQUEST;
     }
@@ -236,48 +247,26 @@ async fn handle_cmd(
 
 async fn handle_sync_get(
     State(st): State<ServerState>,
-    headers: HeaderMap,
-    Query(q): Query<PinQuery>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    if !check_pin(&st.pin, &headers, &q) {
-        return Err(StatusCode::FORBIDDEN);
-    }
     Ok(Json(st.sync_payload.lock().await.clone()))
 }
 
 async fn handle_sync_post(
     State(st): State<ServerState>,
-    headers: HeaderMap,
-    Query(q): Query<PinQuery>,
     Json(payload): Json<serde_json::Value>,
 ) -> StatusCode {
-    if !check_pin(&st.pin, &headers, &q) {
-        return StatusCode::FORBIDDEN;
-    }
     *st.sync_payload.lock().await = payload;
     StatusCode::OK
 }
 
-async fn handle_party_get(
-    State(st): State<ServerState>,
-    headers: HeaderMap,
-    Query(q): Query<PinQuery>,
-) -> Result<Json<PartyState>, StatusCode> {
-    if !check_pin(&st.pin, &headers, &q) {
-        return Err(StatusCode::FORBIDDEN);
-    }
+async fn handle_party_get(State(st): State<ServerState>) -> Result<Json<PartyState>, StatusCode> {
     Ok(Json(st.party.lock().await.clone()))
 }
 
 async fn handle_party_post(
     State(st): State<ServerState>,
-    headers: HeaderMap,
-    Query(q): Query<PinQuery>,
     Json(update): Json<PartyUpdate>,
 ) -> Result<Json<PartyState>, StatusCode> {
-    if !check_pin(&st.pin, &headers, &q) {
-        return Err(StatusCode::FORBIDDEN);
-    }
     let mut guard = st.party.lock().await;
     apply_party_update(&mut guard, update);
     Ok(Json(guard.clone()))
@@ -285,10 +274,12 @@ async fn handle_party_post(
 
 fn build_router(state: ServerState) -> Router {
     Router::new()
-        .route("/", get(handle_index))
         .route("/cmd", post(handle_cmd))
         .route("/sync", get(handle_sync_get).post(handle_sync_post))
         .route("/party", get(handle_party_get).post(handle_party_post))
+        .route_layer(middleware::from_fn_with_state(state.clone(), require_pin))
+        // Sayfa PIN istemez: PIN'i soran da odur.
+        .route("/", get(handle_index))
         .layer(axum::extract::DefaultBodyLimit::max(MAX_SYNC_BYTES))
         .with_state(state)
 }
@@ -321,6 +312,7 @@ pub async fn start(emitter: CommandEmitter) -> Result<RemoteInfo, String> {
 
     let state = ServerState {
         pin,
+        guard: Arc::default(),
         emitter,
         sync_payload: Arc::new(Mutex::new(serde_json::json!({}))),
         party: Arc::new(Mutex::new(PartyState::default())),
@@ -337,9 +329,12 @@ pub async fn start(emitter: CommandEmitter) -> Result<RemoteInfo, String> {
         let shutdown = async {
             let _ = stop_rx.await;
         };
-        let _ = axum::serve(listener, app)
-            .with_graceful_shutdown(shutdown)
-            .await;
+        let _ = axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(shutdown)
+        .await;
     });
 
     Ok(info)
@@ -478,7 +473,7 @@ async function sendCmd(action, value, query) {
   statusEl.textContent = 'Gönderiliyor…';
   try {
     const r = await fetch('/cmd', { method: 'POST', headers: hdrs(), body: JSON.stringify({ action, value, query }) });
-    statusEl.textContent = r.ok ? 'Komut iletildi.' : (r.status === 403 ? 'PIN hatalı.' : 'Hata: ' + r.status);
+    statusEl.textContent = r.ok ? 'Komut iletildi.' : (r.status === 403 ? 'PIN hatalı.' : r.status === 429 ? 'Çok fazla yanlış PIN denendi; 5 dakika sonra yeniden dene.' : 'Hata: ' + r.status);
   } catch (e) { statusEl.textContent = 'Bağlantı hatası.'; }
 }
 function key(name) {
@@ -611,18 +606,52 @@ mod tests {
     }
 
     #[test]
-    fn pin_check_accepts_header_or_query() {
+    fn pin_is_read_from_header_then_query() {
+        let query = PinQuery {
+            pin: Some("123456".into()),
+        };
         let mut h = HeaderMap::new();
-        h.insert("x-pin", "654321".parse().unwrap());
-        assert!(check_pin("654321", &h, &PinQuery::default()));
-        assert!(!check_pin("111111", &h, &PinQuery::default()));
-        assert!(check_pin(
-            "123456",
-            &HeaderMap::new(),
-            &PinQuery {
-                pin: Some("123456".into())
-            }
-        ));
+        assert_eq!(given_pin(&h, &PinQuery::default()), "");
+        assert_eq!(given_pin(&h, &query), "123456");
+        h.insert("x-pin", " 654321 ".parse().unwrap());
+        assert_eq!(given_pin(&h, &query), "654321");
+    }
+
+    #[tokio::test]
+    async fn guessing_the_pin_is_locked_out() {
+        let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = sent.clone();
+        let state = ServerState {
+            pin: "123456".into(),
+            guard: Arc::default(),
+            emitter: Arc::new(move |_| {
+                counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }),
+            sync_payload: Arc::new(Mutex::new(serde_json::json!({}))),
+            party: Arc::new(Mutex::new(PartyState::default())),
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let app = build_router(state).into_make_service_with_connect_info::<SocketAddr>();
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let play = |pin: String| {
+            client
+                .post(format!("{base}/cmd"))
+                .header("X-Pin", pin)
+                .json(&serde_json::json!({"action": "play"}))
+                .send()
+        };
+
+        // Sayfa PIN'siz açılır, komut yalnızca doğru PIN'le geçer.
+        let page = client.get(&base).send().await.unwrap();
+        assert_eq!(page.status(), 200);
+        assert_eq!(play("123456".into()).await.unwrap().status(), 200);
+        for i in 0..8 {
+            assert_eq!(play(format!("00000{i}")).await.unwrap().status(), 403);
+        }
+        assert_eq!(play("123456".into()).await.unwrap().status(), 429);
+        assert_eq!(sent.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[test]
