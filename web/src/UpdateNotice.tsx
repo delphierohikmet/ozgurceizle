@@ -13,6 +13,7 @@ import {ArrowClockwise, DownloadSimple} from '@phosphor-icons/react';
 
 import {ReleaseNotesView} from './ReleaseNotesView';
 import {isAndroid} from './tv';
+import {tx} from './tx';
 
 /** Native side of the Android build (MainActivity.UpdateBridge). */
 interface AndroidBridge {
@@ -113,7 +114,7 @@ export function UpdateNotice() {
       }
       const id = native.download(asset.url, asset.name);
       if (id < 0) {
-        patch({phase: 'error', error: 'İndirme başlatılamadı.'});
+        patch({phase: 'error', error: tx('İndirme başlatılamadı.')});
         return;
       }
       apkName.current = asset.name;
@@ -122,7 +123,7 @@ export function UpdateNotice() {
         const p = native.progress(id);
         if (p < 0) {
           window.clearInterval(timer);
-          patch({phase: 'error', error: 'Güncelleme indirilemedi. Bağlantını kontrol edip yeniden dene.'});
+          patch({phase: 'error', error: tx('Güncelleme indirilemedi. Bağlantını kontrol edip yeniden dene.')});
         } else if (p >= 100) {
           window.clearInterval(timer);
           patch({phase: 'installing', progress: 100});
@@ -153,7 +154,7 @@ export function UpdateNotice() {
       });
       patch({phase: 'ready', progress: 100});
     } catch (err) {
-      patch({phase: 'error', error: `Güncelleme indirilemedi: ${String(err)}`});
+      patch({phase: 'error', error: tx('Güncelleme indirilemedi: {0}', String(err))});
     } finally {
       downloading.current = false;
     }
@@ -213,7 +214,7 @@ export function UpdateNotice() {
       const {relaunch} = await import('@tauri-apps/plugin-process');
       await relaunch();
     } catch (err) {
-      patch({phase: 'error', error: `Kurulum başarısız: ${String(err)}`});
+      patch({phase: 'error', error: tx('Kurulum başarısız: {0}', String(err))});
     }
   }, [patch]);
 
@@ -225,19 +226,19 @@ export function UpdateNotice() {
 
   const {phase} = state;
   const status: Record<Phase, string> = {
-    available: 'Yeni sürüm bulundu, indiriliyor…',
-    downloading: 'Güncelleme arka planda indiriliyor; izlemeye devam edebilirsin.',
-    ready: 'Güncelleme hazır. Yeniden başlatınca yeni sürüm açılır.',
-    installing: isAndroid ? 'Kurulum ekranı açıldı, "Güncelle"ye bas.' : 'Güncelleme kuruluyor…',
-    permission: 'Güncellemeyi kurmak için bu uygulamaya "bilinmeyen uygulamaları yükleme" izni ver.',
-    error: state.error ?? 'Güncelleme başarısız oldu.',
+    available: tx('Yeni sürüm bulundu, indiriliyor…'),
+    downloading: tx('Güncelleme arka planda indiriliyor; izlemeye devam edebilirsin.'),
+    ready: tx('Güncelleme hazır. Yeniden başlatınca yeni sürüm açılır.'),
+    installing: isAndroid ? tx('Kurulum ekranı açıldı, "Güncelle"ye bas.') : tx('Güncelleme kuruluyor…'),
+    permission: tx('Güncellemeyi kurmak için bu uygulamaya "bilinmeyen uygulamaları yükleme" izni ver.'),
+    error: state.error ?? tx('Güncelleme başarısız oldu.'),
   };
 
   return (
     <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width="min(520px, calc(100vw - 24px))" maxHeight="calc(100dvh - 24px)">
       <DialogHeader
-        title={`Yeni sürüm: v${state.version}`}
-        subtitle={`Şu an kullandığın: v${state.current}`}
+        title={tx('Yeni sürüm: v{0}', state.version)}
+        subtitle={tx('Şu an kullandığın: v{0}', state.current)}
         onOpenChange={setIsOpen}
       />
       <Section variant="transparent" paddingInline={6} paddingBlockStart={4} paddingBlockEnd={6}>
@@ -245,25 +246,24 @@ export function UpdateNotice() {
           {/* Notlar (görsellerle) uzun olabilir: kısa ekranda düğmeler dışarıda kalmasın diye
               yalnız notlar kayar; durum yazısı ve düğmeler her zaman görünür. */}
           {state.notes && (
-            <ScrollableArea label="Sürüm notları" height="min(38dvh, 360px)" overscroll="contain" paddingInlineEnd={2}>
+            <ScrollableArea label={tx('Sürüm notları')} height="min(38dvh, 360px)" overscroll="contain" paddingInlineEnd={2}>
               <ReleaseNotesView notes={state.notes} compact />
             </ScrollableArea>
           )}
           <Text>{status[phase]}</Text>
           {phase === 'error' && isAndroid && (
             <Text type="supporting" color="secondary">
-              Elle de güncelleyebilirsin: yeni APK'yı indirip mevcut uygulamanın üstüne kur. Uygulamayı
-              kaldırma; kaldırırsan izlediklerin ve listelerin silinir.
+              {tx('Elle de güncelleyebilirsin: yeni APK\'yı indirip mevcut uygulamanın üstüne kur. Uygulamayı kaldırma; kaldırırsan izlediklerin ve listelerin silinir.')}
             </Text>
           )}
           {(phase === 'downloading' || phase === 'available') && (
-            <ProgressBar label="İndirme" value={state.progress} max={100} hasValueLabel />
+            <ProgressBar label={tx('İndirme')} value={state.progress} max={100} hasValueLabel />
           )}
           <HStack gap={2} hAlign="end" wrap="wrap">
-            <Button label="Sonra" variant="secondary" onClick={() => setIsOpen(false)} />
+            <Button label={tx('Sonra')} variant="secondary" onClick={() => setIsOpen(false)} />
             {phase === 'ready' && (
               <Button
-                label="Yeniden başlat ve güncelle"
+                label={tx('Yeniden başlat ve güncelle')}
                 variant="primary"
                 icon={<Icon icon={ArrowClockwise} />}
                 onClick={() => void restart()}
@@ -271,13 +271,13 @@ export function UpdateNotice() {
             )}
             {phase === 'permission' && (
               <>
-                <Button label="İzin ver" variant="secondary" onClick={() => bridge()?.openInstallSettings()} />
-                <Button label="Tekrar dene" variant="primary" icon={<Icon icon={DownloadSimple} />} onClick={retryAndroid} />
+                <Button label={tx('İzin ver')} variant="secondary" onClick={() => bridge()?.openInstallSettings()} />
+                <Button label={tx('Tekrar dene')} variant="primary" icon={<Icon icon={DownloadSimple} />} onClick={retryAndroid} />
               </>
             )}
             {phase === 'error' && (
               <Button
-                label="Tekrar dene"
+                label={tx('Tekrar dene')}
                 variant="primary"
                 icon={<Icon icon={DownloadSimple} />}
                 onClick={() => (isAndroid ? retryAndroid() : void startDesktop())}
@@ -285,7 +285,7 @@ export function UpdateNotice() {
             )}
             {phase === 'installing' && isAndroid && (
               <Button
-                label="Kurulumu yeniden aç"
+                label={tx('Kurulumu yeniden aç')}
                 variant="primary"
                 onClick={() => apkName.current && bridge()?.install(apkName.current)}
               />

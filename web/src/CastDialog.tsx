@@ -17,6 +17,7 @@ import {errorText} from './api';
 import {formatTime} from './player/playerUtils';
 import {castApi, setTvPageEnabled, useCastStatus, useTvPage} from './cast';
 import type {CastDevice, CastRequest, CastTarget, TvClient} from './cast';
+import {tx} from './tx';
 
 /**
  * The TV page's address and on/off switch: shown in the send dialog and in
@@ -28,8 +29,8 @@ export function TvPageSetup() {
   return (
     <VStack gap={3}>
       <Switch
-        label="TV sayfası"
-        description="Chromecast'i olmayan akıllı televizyonlar (Samsung, LG…) için: televizyonun tarayıcısında açılan oynatıcı."
+        label={tx('TV sayfası')}
+        description={tx('Chromecast\'i olmayan akıllı televizyonlar (Samsung, LG…) için: televizyonun tarayıcısında açılan oynatıcı.')}
         value={tv.enabled}
         onChange={on => void setTvPageEnabled(on)}
       />
@@ -37,20 +38,19 @@ export function TvPageSetup() {
         <Card padding={4}>
           <VStack gap={2}>
             <Text type="supporting" color="secondary">
-              Televizyonun tarayıcısında bu adresi aç ve web servisi ya da yer imi olarak kaydet:
+              {tx('Televizyonun tarayıcısında bu adresi aç ve web servisi ya da yer imi olarak kaydet:')}
             </Text>
             <Heading level={3} wordBreak="break-all">
               {tv.url}
             </Heading>
             <Text type="supporting" color="secondary">
-              Sayfa açık kaldıkça televizyon aşağıdaki listede görünür. Adres, bu bilgisayarın ağ adresi değişirse
-              değişebilir. Televizyon sayfayı açamazsa bilgisayardaki güvenlik duvarı (Windows ya da antivirüsün, ör. Kaspersky) bu ağdan gelen bağlantıyı engelliyor olabilir; ağı “yerel/özel ağ” yap ya da Özgürce İzle’ye izin ver.
+              {tx('Sayfa açık kaldıkça televizyon aşağıdaki listede görünür. Adres, bu bilgisayarın ağ adresi değişirse değişebilir. Televizyon sayfayı açamazsa bilgisayardaki güvenlik duvarı (Windows ya da antivirüsün, ör. Kaspersky) bu ağdan gelen bağlantıyı engelliyor olabilir; ağı “yerel/özel ağ” yap ya da Özgürce İzle’ye izin ver.')}
             </Text>
           </VStack>
         </Card>
       )}
       {tv.enabled && tv.error && (
-        <Banner status="error" title="TV sayfası açılamadı" description={tv.error} collapsible={false} />
+        <Banner status="error" title={tx('TV sayfası açılamadı')} description={tv.error} collapsible={false} />
       )}
     </VStack>
   );
@@ -140,7 +140,7 @@ export function CastDialog({
     <Dialog isOpen onOpenChange={open => !open && onClose()} width={540} maxHeight="88dvh">
       <Layout
         header={
-          <DialogHeader title="Televizyona gönder" subtitle={request.title} onOpenChange={open => !open && onClose()} />
+          <DialogHeader title={tx('Televizyona gönder')} subtitle={request.title} onOpenChange={open => !open && onClose()} />
         }
         content={
           <LayoutContent>
@@ -151,7 +151,7 @@ export function CastDialog({
                     <ListItem
                       key={`tv-${c.id}`}
                       label={c.name}
-                      description="TV sayfası açık"
+                      description={tx('TV sayfası açık')}
                       startContent={busyId === c.id ? <Spinner size="md" /> : <Icon icon={Browser} />}
                       onClick={() => void start({kind: 'tv', client: c}, c.id)}
                     />
@@ -171,21 +171,19 @@ export function CastDialog({
                 <HStack gap={2} vAlign="center">
                   <Spinner size="sm" />
                   <Text type="supporting" color="secondary">
-                    Ağdaki Chromecast'ler aranıyor…
+                    {tx('Ağdaki Chromecast\'ler aranıyor…')}
                   </Text>
                 </HStack>
               )}
               {nothing && (
                 <Text color="secondary">
-                  Henüz cihaz yok. Chromecast ya da Google TV aynı Wi-Fi'da açıksa yukarıda görünür. Samsung, LG gibi
-                  televizyonlar için aşağıdaki TV sayfasını aç.
+                  {tx('Henüz cihaz yok. Chromecast ya da Google TV aynı Wi-Fi\'da açıksa yukarıda görünür. Samsung, LG gibi televizyonlar için aşağıdaki TV sayfasını aç.')}
                 </Text>
               )}
-              {error && <Banner status="error" title="Gönderilemedi" description={error} collapsible={false} />}
+              {error && <Banner status="error" title={tx('Gönderilemedi')} description={error} collapsible={false} />}
               <TvPageSetup />
               <Text type="supporting" color="secondary">
-                Altyazı şimdilik televizyona gitmiyor. Bunların hiçbiri olmuyorsa bilgisayarda Windows + K ile ekranı
-                yansıtabilirsin.
+                {tx('Altyazı şimdilik televizyona gitmiyor. Bunların hiçbiri olmuyorsa bilgisayarda Windows + K ile ekranı yansıtabilirsin.')}
               </Text>
             </VStack>
           </LayoutContent>
@@ -193,8 +191,8 @@ export function CastDialog({
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Chromecast'leri yeniden ara" variant="ghost" isDisabled={devices === null} onClick={scan} />
-              <Button label="Kapat" variant="secondary" onClick={onClose} />
+              <Button label={tx('Chromecast\'leri yeniden ara')} variant="ghost" isDisabled={devices === null} onClick={scan} />
+              <Button label={tx('Kapat')} variant="secondary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }
@@ -204,12 +202,12 @@ export function CastDialog({
 }
 
 const STATE_LABELS: Record<string, string> = {
-  PLAYING: 'oynatılıyor',
-  PAUSED: 'duraklatıldı',
-  BUFFERING: 'yükleniyor',
-  LOADING: 'açılıyor',
+  PLAYING: tx('oynatılıyor'),
+  PAUSED: tx('duraklatıldı'),
+  BUFFERING: tx('yükleniyor'),
+  LOADING: tx('açılıyor'),
   IDLE: 'bekliyor',
-  '': 'başlatılıyor',
+  '': tx('başlatılıyor'),
 };
 
 /** Shown while something plays on a TV: what, where, and pause / resume / stop. */
@@ -217,7 +215,7 @@ export function CastBar() {
   const s = useCastStatus();
   if (!s.active && !s.error) return null;
   if (!s.active && s.error) {
-    return <Banner status="warning" title="Televizyon yayını bitti" description={s.error} collapsible={false} />;
+    return <Banner status="warning" title={tx('Televizyon yayını bitti')} description={s.error} collapsible={false} />;
   }
   const time = s.duration > 0 ? ` • ${formatTime(s.position)} / ${formatTime(s.duration)}` : '';
   return (
@@ -230,16 +228,16 @@ export function CastBar() {
               {s.title}
             </Text>
             <Text type="supporting" color="secondary" maxLines={1}>
-              {`${s.device}: ${STATE_LABELS[s.state] ?? s.state.toLocaleLowerCase('tr-TR')}${time}${s.error ? ` • ${s.error}` : ''}`}
+              {`${s.device}: ${STATE_LABELS[s.state] ?? s.state.toLowerCase()}${time}${s.error ? ` • ${s.error}` : ''}`}
             </Text>
           </VStack>
         </StackItem>
         {s.state === 'PAUSED' ? (
-          <IconButton label="Devam et" icon={<Icon icon={Play} />} onClick={() => void castApi.command('play')} />
+          <IconButton label={tx('Devam et')} icon={<Icon icon={Play} />} onClick={() => void castApi.command('play')} />
         ) : (
-          <IconButton label="Duraklat" icon={<Icon icon={Pause} />} onClick={() => void castApi.command('pause')} />
+          <IconButton label={tx('Duraklat')} icon={<Icon icon={Pause} />} onClick={() => void castApi.command('pause')} />
         )}
-        <IconButton label="Televizyonda durdur" icon={<Icon icon={Stop} />} onClick={() => void castApi.command('stop')} />
+        <IconButton label={tx('Televizyonda durdur')} icon={<Icon icon={Stop} />} onClick={() => void castApi.command('stop')} />
       </HStack>
     </Card>
   );

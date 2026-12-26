@@ -18,6 +18,7 @@ import {AddToListButton} from './ListMenu';
 import {MetaInfo} from './MetaInfo';
 import {CastDialog} from './CastDialog';
 import {sourceDisplayName, splitSourceLabel, visibleSite} from './sourceLabel';
+import {tx} from './tx';
 
 interface SourcePickerProps {
   title: string;
@@ -68,10 +69,10 @@ export function SourcePicker({title, stream, isLoading, item, castStartAt = 0, o
   }, [isLoading, isCastOpen, sources.length, onChoose]);
 
   const subtitle = isLoading
-    ? 'Kaynaklar aranıyor ve test ediliyor…'
+    ? tx('Kaynaklar aranıyor ve test ediliyor…')
     : sources.length > 0
-      ? `${sources.length} çalışan kaynak • izlemek istediğini seç${sources.length > 1 ? ` (1–${Math.min(9, sources.length)} tuşları)` : ''}`
-      : 'Çalışan kaynak bulunamadı';
+      ? tx('{0} çalışan kaynak • izlemek istediğini seç{1}', sources.length, sources.length > 1 ? tx(' (1–{0} tuşları)', Math.min(9, sources.length)) : '')
+      : tx('Çalışan kaynak bulunamadı');
 
   return (
     <Dialog isOpen onOpenChange={open => !open && onClose()} width={620} maxHeight="88dvh">
@@ -83,30 +84,30 @@ export function SourcePicker({title, stream, isLoading, item, castStartAt = 0, o
         {isLoading ? (
           <Center padding={8}>
             <VStack gap={3} hAlign="center">
-              <Spinner size="lg" label="Kaynaklar hazırlanıyor" />
+              <Spinner size="lg" label={tx('Kaynaklar hazırlanıyor')} />
               <Text type="supporting" color="secondary">
-                Siteler taranıyor, bozuk yayınlar eleniyor…
+                {tx('Siteler taranıyor, bozuk yayınlar eleniyor…')}
               </Text>
             </VStack>
           </Center>
         ) : sources.length === 0 ? (
           <EmptyState
             isCompact
-            title="Oynatılabilir kaynak yok"
-            description="Bu içerik için şu an çalışan bir yayın bulunamadı. Biraz sonra yeniden deneyebilirsin."
+            title={tx('Oynatılabilir kaynak yok')}
+            description={tx('Bu içerik için şu an çalışan bir yayın bulunamadı. Biraz sonra yeniden deneyebilirsin.')}
           />
         ) : (
           <VStack gap={4}>
             <HStack gap={2} wrap="wrap">
               <Button
-                label="Önerilen kaynakla hemen izle"
+                label={tx('Önerilen kaynakla hemen izle')}
                 variant="primary"
                 size="lg"
                 icon={<Icon icon={Lightning} />}
                 onClick={() => onChoose(0)}
               />
               <Button
-                label="Televizyonda aç"
+                label={tx('Televizyonda aç')}
                 variant="secondary"
                 size="lg"
                 icon={<Icon icon={Screencast} />}
@@ -126,15 +127,15 @@ export function SourcePicker({title, stream, isLoading, item, castStartAt = 0, o
                     description={[
                       s.quality || 'HD',
                       (s.quality || '').toUpperCase().includes(kindOf(s)) ? null : kindOf(s),
-                      subs > 0 ? `${subs} altyazı` : null,
+                      subs > 0 ? tx('{0} altyazı', subs) : null,
                     ]
                       .filter(Boolean)
                       .join(' • ')}
                     startContent={<Icon icon={PlayCircle} color={i === 0 ? 'accent' : 'secondary'} />}
                     endContent={
                       <HStack gap={1} wrap="wrap" hAlign="end">
-                        {i === 0 && <Token label="Önerilen" size="sm" color="green" />}
-                        {audio && <Token label={audio} size="sm" color={audio === 'Dublaj' ? 'purple' : 'blue'} />}
+                        {i === 0 && <Token label={tx('Önerilen')} size="sm" color="green" />}
+                        {audio && <Token label={tx(audio)} size="sm" color={audio === 'Dublaj' ? 'purple' : 'blue'} />}
                         {provider && <Token label={provider} size="sm" />}
                       </HStack>
                     }

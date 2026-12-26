@@ -6,6 +6,7 @@
  */
 import {getSettings} from './settings';
 import {sourceAlias} from './sourceNames';
+import {tx} from './tx';
 
 /** "[HDFilm VIP] Türkçe Dublaj" → site + ad; köşeli parantez yoksa site null. */
 export function splitSourceLabel(label: string): {site: string | null; name: string} {
@@ -29,11 +30,11 @@ export function sourceDisplayName(label: string, index: number, showSites = getS
   const {site, name} = splitSourceLabel(label);
   const detail = meaningful(name, site);
   if (!site) {
-    const base = `Kaynak ${index + 1}`;
+    const base = tx('Kaynak {0}', index + 1);
     return detail ? `${base} · ${detail}` : base;
   }
   const alias = sourceAlias(site);
-  const text = `${alias} · ${detail ?? `Kaynak ${index + 1}`}`;
+  const text = `${alias} · ${detail ?? tx('Kaynak {0}', index + 1)}`;
   return showSites && alias !== site ? `${text} (${site})` : text;
 }
 

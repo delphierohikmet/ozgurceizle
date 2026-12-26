@@ -6,6 +6,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 
 import {isTauriRuntime} from './webApi';
+import {tx} from './tx';
 
 export interface RemoteInfo {
   running: boolean;
@@ -34,7 +35,7 @@ const STOPPED_INFO: RemoteInfo = {
 
 export async function remoteStart(): Promise<RemoteInfo> {
   if (!isTauriRuntime()) {
-    throw new Error('LAN kumanda sunucusu yalnızca masaüstü / uygulama sürümünde kullanılabilir.');
+    throw new Error(tx('LAN kumanda sunucusu yalnızca masaüstü / uygulama sürümünde kullanılabilir.'));
   }
   return invoke<RemoteInfo>('remote_start');
 }

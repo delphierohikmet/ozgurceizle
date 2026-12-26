@@ -135,6 +135,7 @@ export function useLiveChannels() {
 /* ------------------------------------------------------------------ EPG */
 
 import {recordRecentChannel, useRecentChannelIds} from './liveExtras';
+import {uiLocale} from './tx';
 
 let epg: Record<string, Programme[]> = {};
 const epgListeners = new Set<() => void>();
@@ -207,7 +208,7 @@ export function useNowNext(channelId: string): NowNext | null {
 }
 
 export function clockLabel(unix: number): string {
-  return new Date(unix * 1000).toLocaleTimeString('tr-TR', {hour: '2-digit', minute: '2-digit'});
+  return new Date(unix * 1000).toLocaleTimeString(uiLocale(), {hour: '2-digit', minute: '2-digit'});
 }
 
 /* --------------------------------------------------- izlenen kanallar */

@@ -5,6 +5,7 @@ import {Broadcast, X} from '@phosphor-icons/react';
 
 import type {LiveChannel} from '../api';
 import {clockLabel, useNowNext} from '../liveChannels';
+import {tx} from '../tx';
 import styles from './episodes.module.css';
 
 /** Çok büyük listelerde bir grupta en çok bu kadar satır çizilir. */
@@ -58,11 +59,11 @@ const ChannelRow = memo(function ChannelRow({
         <span className={styles.name}>
           {channel.chno ?? number}. {channel.name}
         </span>
-        {isCurrent && <span className={styles.now}>Şu an açık</span>}
+        {isCurrent && <span className={styles.now}>{tx('Şu an açık')}</span>}
         {guide?.now && <span className={styles.overview}>{guide.now.title}</span>}
         {guide?.next && (
           <span className={styles.overview}>
-            Sonra {clockLabel(guide.next.start)} · {guide.next.title}
+            {tx('Sonra')} {clockLabel(guide.next.start)} · {guide.next.title}
           </span>
         )}
       </span>
@@ -128,22 +129,22 @@ export function ChannelsPanel({
   }, [onClose]);
 
   return (
-    <div className={styles.panel} role="dialog" aria-label="Kanallar">
+    <div className={styles.panel} role="dialog" aria-label={tx('Kanallar')}>
       <div className={styles.header}>
-        <strong>Kanallar</strong>
-        <IconButton label="Kanal listesini kapat" tooltip="Kapat (Esc)" variant="ghost" icon={<Icon icon={X} />} onClick={onClose} />
+        <strong>{tx('Kanallar')}</strong>
+        <IconButton label={tx('Kanal listesini kapat')} tooltip={tx('Kapat (Esc)')} variant="ghost" icon={<Icon icon={X} />} onClick={onClose} />
       </div>
       {groups.length > 1 && (
-        <div className={styles.seasons} role="tablist" aria-label="Grup">
+        <div className={styles.seasons} role="tablist" aria-label={tx('Grup')}>
           {['all', ...groups].map(g => (
             <button key={g} type="button" role="tab" className={styles.season} aria-selected={g === activeGroup} onClick={() => setGroup(g)}>
-              {g === 'all' ? 'Tümü' : g}
+              {g === 'all' ? tx('Tümü') : tx(g)}
             </button>
           ))}
         </div>
       )}
       <div ref={listRef} className={styles.list}>
-        {rows.length === 0 && <span className={styles.overview}>Bu grupta kanal yok</span>}
+        {rows.length === 0 && <span className={styles.overview}>{tx('Bu grupta kanal yok')}</span>}
         {rows.map(({channel, number}) => {
           const isCurrent = Boolean(current && channel.id === current.id && channel.url === current.url);
           return (

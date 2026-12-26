@@ -22,6 +22,7 @@ import {useLiveKeys} from './useLiveKeys';
 import {syncYoutubeKey, youtubeVideoOf} from './youtube';
 import type {YoutubeVideo} from './youtube';
 import {syncDebrid} from './debrid';
+import {tx} from './tx';
 
 // Katalog istenmeden önce: anahtar varsa kanalların tam listesi gelir.
 void syncYoutubeKey();
@@ -77,7 +78,7 @@ export function useOzgurceizle(isTvLayout = false) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState('Popüler içerikler yükleniyor…');
+  const [status, setStatus] = useState(tx('Popüler içerikler yükleniyor…'));
   const [activeQuery, setActiveQuery] = useState('');
 
   const [series, setSeries] = useState<MediaItem | null>(null);
@@ -99,7 +100,7 @@ export function useOzgurceizle(isTvLayout = false) {
     if (!cache) return false;
     setCatalog(uniqueByUrl(cache.items));
     setOfflineSince(cache.savedAt);
-    if (!searching.current) setStatus('Çevrimdışı: son kaydedilen liste');
+    if (!searching.current) setStatus(tx('Çevrimdışı: son kaydedilen liste'));
     return true;
   };
 
@@ -108,7 +109,7 @@ export function useOzgurceizle(isTvLayout = false) {
     setIsLoading(true);
     if (!searching.current) {
       setError(null);
-      setStatus(forceRefresh ? 'Sağlayıcılar yenileniyor…' : 'Popüler içerikler yükleniyor…');
+      setStatus(forceRefresh ? tx('Sağlayıcılar yenileniyor…') : tx('Popüler içerikler yükleniyor…'));
     }
     try {
       const list = uniqueByUrl(await api.popular(forceRefresh));
@@ -117,7 +118,7 @@ export function useOzgurceizle(isTvLayout = false) {
       setCatalog(list);
       setOfflineSince(null);
       saveCatalog(list);
-      if (!searching.current) setStatus(`${list.length} içerik hazır`);
+      if (!searching.current) setStatus(tx('{0} içerik hazır', list.length));
     } catch (err) {
       if (id !== catalogId.current) return;
       if (!showOfflineCatalog() && !searching.current) setError(errorText(err));
@@ -139,13 +140,13 @@ export function useOzgurceizle(isTvLayout = false) {
     }
     setIsSearching(true);
     setError(null);
-    setStatus(`'${trimmed}' tüm sağlayıcılarda aranıyor…`);
+    setStatus(tx('\'{0}\' tüm sağlayıcılarda aranıyor…', trimmed));
     try {
       const list = uniqueByUrl(await api.search(trimmed));
       if (id !== searchId.current) return;
       setResults(list);
       if (list.length > 0) rememberSearch(trimmed);
-      setStatus(`'${trimmed}' için ${list.length} sonuç`);
+      setStatus(tx('\'{0}\' için {1} sonuç', trimmed, list.length));
     } catch (err) {
       if (id !== searchId.current) return;
       setResults([]);
@@ -190,7 +191,7 @@ export function useOzgurceizle(isTvLayout = false) {
         const isNews = count > toldNewCount.current;
         toldNewCount.current = count;
         if (isNews) {
-          const body = count === 1 ? 'Takip ettiğin bir diziye yeni bölüm geldi' : `Takip ettiğin ${count} diziye yeni bölüm geldi`;
+          const body = count === 1 ? tx('Takip ettiğin bir diziye yeni bölüm geldi') : tx('Takip ettiğin {0} diziye yeni bölüm geldi', count);
           showToast({body, uniqueID: 'new-episodes'});
           void notifyNewEpisodes(body);
         }
@@ -210,7 +211,7 @@ export function useOzgurceizle(isTvLayout = false) {
       ctx: {mediaUrl: string; series: MediaItem | null; episode: EpisodeItem | null; movie?: MediaItem},
     ) => {
       if (!stream || playableSources(stream).length === 0) {
-        showToast({body: `${title} için oynatılabilir akış bulunamadı.`, type: 'error'});
+        showToast({body: tx('{0} için oynatılabilir akış bulunamadı.', title), type: 'error'});
         return false;
       }
       // Geçmişe yazılan içerik: dizi ya da (tek tuşla açılan) film.
@@ -233,11 +234,11 @@ export function useOzgurceizle(isTvLayout = false) {
   const blockUpcoming = useCallback(
     (item: MediaItem) => {
       if (isAgeBlocked(item)) {
-        showToast({body: `${item.title} bu profilin yaş sınırının üstünde.`, type: 'error', uniqueID: 'age-limit'});
+        showToast({body: tx('{0} bu profilin yaş sınırının üstünde.', item.title), type: 'error', uniqueID: 'age-limit'});
         return true;
       }
       if (item.mediaType !== 'movie' || !isUpcomingItem(item)) return false;
-      showToast({body: `${item.title} henüz vizyona girmedi; çıkış tarihinden sonra açılır.`, uniqueID: 'upcoming'});
+      showToast({body: tx('{0} henüz vizyona girmedi; çıkış tarihinden sonra açılır.', item.title), uniqueID: 'upcoming'});
       return true;
     },
     [showToast],
@@ -265,17 +266,17 @@ export function useOzgurceizle(isTvLayout = false) {
       if (openYoutube(item)) return;
       const id = ++extractId.current;
       setBusyUrl(item.url);
-      setStatus(`${item.title} için kaynaklar çözümleniyor…`);
+      setStatus(tx('{0} için kaynaklar çözümleniyor…', item.title));
       setPicker({title: item.title, mediaUrl: item.url, stream: null, item, isLoading: true, series: null, episode: null});
       try {
         const stream = await api.movieStream(item);
         if (id !== extractId.current) return;
         setPicker(p => (p ? {...p, stream, isLoading: false} : p));
-        setStatus(`${item.title}: ${playableSources(stream).length} kaynak`);
+        setStatus(tx('{0}: {1} kaynak', item.title, playableSources(stream).length));
       } catch (err) {
         if (id !== extractId.current) return;
         setPicker(p => (p ? {...p, stream: null, isLoading: false} : p));
-        showToast({body: `Akış çözümleme hatası: ${errorText(err)}`, type: 'error'});
+        showToast({body: tx('Akış çözümleme hatası: {0}', errorText(err)), type: 'error'});
       } finally {
         if (id === extractId.current) setBusyUrl(null);
       }
@@ -290,13 +291,13 @@ export function useOzgurceizle(isTvLayout = false) {
       if (openYoutube(item)) return true;
       const id = ++extractId.current;
       setBusyUrl(item.url);
-      setStatus(`${item.title} açılıyor…`);
+      setStatus(tx('{0} açılıyor…', item.title));
       try {
         const stream = await api.movieStream(item);
         if (id !== extractId.current) return false;
         return startPlayer(item.title, stream, {mediaUrl: item.url, series: null, episode: null, movie: item});
       } catch (err) {
-        if (id === extractId.current) showToast({body: `Akış çözümleme hatası: ${errorText(err)}`, type: 'error'});
+        if (id === extractId.current) showToast({body: tx('Akış çözümleme hatası: {0}', errorText(err)), type: 'error'});
         return false;
       } finally {
         if (id === extractId.current) setBusyUrl(null);
@@ -320,13 +321,13 @@ export function useOzgurceizle(isTvLayout = false) {
   const playEpisode = useCallback(
     async (show: MediaItem, ep: EpisodeItem, direct = false) => {
       if (isAgeBlocked(show)) {
-        showToast({body: `${show.title} bu profilin yaş sınırının üstünde.`, type: 'error', uniqueID: 'age-limit'});
+        showToast({body: tx('{0} bu profilin yaş sınırının üstünde.', show.title), type: 'error', uniqueID: 'age-limit'});
         return false;
       }
       const id = ++extractId.current;
       const label = `${show.title} • ${episodeTitle(ep)}`;
       setLoadingEpisodeUrl(ep.url);
-      setStatus(`${label} çözümleniyor…`);
+      setStatus(tx('{0} çözümleniyor…', label));
       if (!direct) setPicker({title: label, mediaUrl: ep.url, stream: null, item: show, isLoading: true, series: show, episode: ep});
       try {
         const stream = await api.episodeStream(show, ep);
@@ -337,7 +338,7 @@ export function useOzgurceizle(isTvLayout = false) {
       } catch (err) {
         if (id !== extractId.current) return false;
         if (!direct) setPicker(p => (p ? {...p, stream: null, isLoading: false} : p));
-        showToast({body: `Bölüm oynatma hatası: ${errorText(err)}`, type: 'error'});
+        showToast({body: tx('Bölüm oynatma hatası: {0}', errorText(err)), type: 'error'});
         return false;
       } finally {
         if (id === extractId.current) setLoadingEpisodeUrl(null);
@@ -360,7 +361,7 @@ export function useOzgurceizle(isTvLayout = false) {
       setBusyUrl(item.url);
       try {
         if (item.mediaType !== 'series') {
-          setStatus(`${item.title} açılıyor…`);
+          setStatus(tx('{0} açılıyor…', item.title));
           const stream = await api.movieStream(item);
           if (id !== extractId.current) return;
           startPlayer(item.title, stream, {mediaUrl: item.url, series: null, episode: null, movie: item});
@@ -386,14 +387,14 @@ export function useOzgurceizle(isTvLayout = false) {
         const target = continueEpisode(historyEntryFor(show));
         const episode = (target && episodes.find(e => episodeKey(e) === episodeKey(target.episode))) ?? episodes[0];
         const label = `${show.title} • ${episodeTitle(episode)}`;
-        setStatus(`${label} açılıyor…`);
+        setStatus(tx('{0} açılıyor…', label));
         setLoadingEpisodeUrl(episode.url);
         const stream = await api.episodeStream(show, episode);
         if (id !== extractId.current) return;
         startPlayer(label, stream, {mediaUrl: episode.url, series: show, episode});
       } catch (err) {
         if (id !== extractId.current) return;
-        showToast({body: `Oynatılamadı: ${errorText(err)}`, type: 'error'});
+        showToast({body: tx('Oynatılamadı: {0}', errorText(err)), type: 'error'});
       } finally {
         if (id === extractId.current) {
           setBusyUrl(null);
@@ -412,7 +413,7 @@ export function useOzgurceizle(isTvLayout = false) {
     const current = pickerRef.current;
     setPicker(null);
     if (!current?.stream) return;
-    setStatus(`${current.title} oynatılıyor`);
+    setStatus(tx('{0} oynatılıyor', current.title));
     if (current.series) rememberAudio(current.series.url, playableSources(current.stream)[index]);
     // Android phones and TVs play in the native player; elsewhere the web player opens.
     const history = {item: current.item, episode: current.episode};
@@ -452,8 +453,8 @@ export function useOzgurceizle(isTvLayout = false) {
       if (candidates.length === 0) {
         showToast({
           body: hasRandomFilters(filters)
-            ? 'Bu filtrelere uyan film yok; rastgele düğmesinden filtreleri gevşet.'
-            : 'Rastgele seçecek film yok; katalog henüz yüklenmedi.',
+            ? tx('Bu filtrelere uyan film yok; rastgele düğmesinden filtreleri gevşet.')
+            : tx('Rastgele seçecek film yok; katalog henüz yüklenmedi.'),
           type: 'error',
         });
         return;
@@ -469,7 +470,7 @@ export function useOzgurceizle(isTvLayout = false) {
           while (tried.has(pick.url)) pick = candidates[Math.floor(Math.random() * candidates.length)];
           tried.add(pick.url);
           setBusyUrl(pick.url);
-          setStatus(`Rastgele: ${pick.title} hazırlanıyor…`);
+          setStatus(tx('Rastgele: {0} hazırlanıyor…', pick.title));
           let stream: StreamResult | null = null;
           try {
             stream = await api.movieStream(pick);
@@ -493,8 +494,8 @@ export function useOzgurceizle(isTvLayout = false) {
         }
         showToast({
           body: filters.dubOnly
-            ? 'Denenen filmlerde açılan dublajlı kaynak bulunamadı, bir daha dene.'
-            : 'Rastgele seçilen filmlerin kaynakları açılmadı, bir daha dene.',
+            ? tx('Denenen filmlerde açılan dublajlı kaynak bulunamadı, bir daha dene.')
+            : tx('Rastgele seçilen filmlerin kaynakları açılmadı, bir daha dene.'),
           type: 'error',
         });
       } finally {
@@ -529,7 +530,7 @@ export function useOzgurceizle(isTvLayout = false) {
       liveList: list,
       liveIndex: Math.max(0, list.findIndex(c => c.id === channel.id && c.url === channel.url)),
     });
-    setStatus(`${channel.name} canlı yayını açılıyor`);
+    setStatus(tx('{0} canlı yayını açılıyor', channel.name));
   }, []);
   // Live TV: number keys pick a channel, Backspace goes back to the last one.
   useLiveKeys(player, playLive, showToast);

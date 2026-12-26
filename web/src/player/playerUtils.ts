@@ -1,5 +1,6 @@
 /** Oynatıcıların ortak, React'tan bağımsız yardımcıları. */
 import {scopedKey} from '../profiles';
+import {tx} from '../tx';
 
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export type PlaybackRate = (typeof PLAYBACK_RATES)[number];
@@ -58,9 +59,9 @@ export function spokenTime(seconds: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   const parts: string[] = [];
-  if (h) parts.push(`${h} saat`);
-  if (m) parts.push(`${m} dakika`);
-  parts.push(`${s} saniye`);
+  if (h) parts.push(tx('{0} saat', h));
+  if (m) parts.push(tx('{0} dakika', m));
+  parts.push(tx('{0} saniye', s));
   return parts.join(' ');
 }
 
@@ -154,13 +155,13 @@ export function languageLabel(value: string | undefined): string {
   // Dil adları İngilizce gelir: Türkçe küçültme "Italian"ı "ıtalian" yapar, eşleşme kaçardı.
   const lower = raw.toLowerCase();
   const iso = ISO_NAMES[lower];
-  if (iso) return iso;
+  if (iso) return tx(iso);
   const forced = lower.includes('forced');
   const match = LANGUAGES.find(([key]) => lower.includes(key));
-  if (match) return `${match[1]}${forced ? ' · Zorunlu' : ''}`;
-  if (lower.includes('original')) return 'Orijinal dil';
-  if (forced) return 'Zorunlu altyazı';
-  return raw || 'Bilinmeyen';
+  if (match) return `${tx(match[1])}${forced ? ` · ${tx('Zorunlu')}` : ''}`;
+  if (lower.includes('original')) return tx('Orijinal dil');
+  if (forced) return tx('Zorunlu altyazı');
+  return raw || tx('Bilinmeyen');
 }
 
 export function rateLabel(rate: number): string {

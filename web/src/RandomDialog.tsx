@@ -14,20 +14,21 @@ import {ensureTmdbLanguage} from './artwork';
 import {GENRES, useMetaVersion} from './meta';
 import {DEFAULT_RANDOM_FILTERS, getRandomFilters, randomPool, setRandomFilters} from './randomFilters';
 import type {RandomFilters} from './randomFilters';
+import {tx} from './tx';
 
-const GENRE_OPTIONS = [{value: 'all', label: 'Her tür'}, ...GENRES.map(g => ({value: g, label: g}))];
+const GENRE_OPTIONS = [{value: 'all', label: tx('Her tür')}, ...GENRES.map(g => ({value: g, label: tx(g)}))];
 const ORIGIN_OPTIONS = [
-  {value: 'all', label: 'Yerli ve yabancı'},
-  {value: 'local', label: 'Yerli'},
-  {value: 'foreign', label: 'Yabancı'},
+  {value: 'all', label: tx('Yerli ve yabancı')},
+  {value: 'local', label: tx('Yerli')},
+  {value: 'foreign', label: tx('Yabancı')},
 ];
 
 const YEARS = [
-  {value: 'all', label: 'Her yıl'},
-  {value: '2020', label: '2020 ve sonrası'},
-  {value: '2010', label: '2010 ve sonrası'},
-  {value: '2000', label: '2000 ve sonrası'},
-  {value: 'old', label: '2000 öncesi'},
+  {value: 'all', label: tx('Her yıl')},
+  {value: '2020', label: tx('2020 ve sonrası')},
+  {value: '2010', label: tx('2010 ve sonrası')},
+  {value: '2000', label: tx('2000 ve sonrası')},
+  {value: 'old', label: tx('2000 öncesi')},
 ];
 
 /** Rastgele film: filtreleri seçip aç. Seçim hatırlanır. */
@@ -70,33 +71,33 @@ export function RandomDialog({
   return (
     <Dialog isOpen onOpenChange={open => !open && onClose()} width={460}>
       <Layout
-        header={<DialogHeader title="Rastgele film" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Rastgele film')} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent>
             <VStack gap={4}>
-              <Text color="secondary">Uygun filmlerden biri rastgele bir yerinden açılır.</Text>
+              <Text color="secondary">{tx('Uygun filmlerden biri rastgele bir yerinden açılır.')}</Text>
               <Selector
-                label="Tür"
+                label={tx('Tür')}
                 options={GENRE_OPTIONS}
                 value={f.genre}
                 onChange={v => set({genre: v ?? 'all'})}
               />
               <Selector
-                label="Yapım"
+                label={tx('Yapım')}
                 options={ORIGIN_OPTIONS}
                 value={f.origin}
                 onChange={v => set({origin: (v as RandomFilters['origin'] | null) ?? 'all'})}
               />
-              <Selector label="Yıl" options={YEARS} value={f.years} onChange={v => set({years: v ?? 'all'})} />
+              <Selector label={tx('Yıl')} options={YEARS} value={f.years} onChange={v => set({years: v ?? 'all'})} />
               <Switch
-                label="Türkçe dublajlı olsun"
-                description="Kaynaklar açılınca denetlenir; dublajı yoksa başka bir film seçilir."
+                label={tx('Türkçe dublajlı olsun')}
+                description={tx('Kaynaklar açılınca denetlenir; dublajı yoksa başka bir film seçilir.')}
                 value={f.dubOnly}
                 onChange={v => set({dubOnly: v})}
               />
-              <Switch label="Yalnızca izlemediklerim" value={f.unwatchedOnly} onChange={v => set({unwatchedOnly: v})} />
+              <Switch label={tx('Yalnızca izlemediklerim')} value={f.unwatchedOnly} onChange={v => set({unwatchedOnly: v})} />
               <Text type="supporting" color={count === 0 ? 'accent' : 'secondary'}>
-                {count === 0 ? 'Bu filtrelere uyan film yok.' : `${count} film uygun`}
+                {count === 0 ? tx('Bu filtrelere uyan film yok.') : tx('{0} film uygun', count)}
               </Text>
             </VStack>
           </LayoutContent>
@@ -104,9 +105,9 @@ export function RandomDialog({
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Filtreleri sıfırla" variant="ghost" onClick={() => setF(DEFAULT_RANDOM_FILTERS)} />
+              <Button label={tx('Filtreleri sıfırla')} variant="ghost" onClick={() => setF(DEFAULT_RANDOM_FILTERS)} />
               <Button
-                label="Rastgele aç"
+                label={tx('Rastgele aç')}
                 variant="primary"
                 icon={<Icon icon={Shuffle} />}
                 isLoading={isLoading}

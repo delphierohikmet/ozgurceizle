@@ -13,6 +13,7 @@ import {remoteStart, remoteStatus} from './remoteControl';
 import type {RemoteInfo} from './remoteControl';
 import {QrCodeSvg} from './TransferDialog';
 import {isTauriRuntime} from './webApi';
+import {tx} from './tx';
 
 /**
  * "Kontrolleri elinde tutmak ister misin?": TV'de uygulama açılınca çıkan
@@ -65,33 +66,32 @@ export function PhoneRemoteDialog({onClose}: {onClose: () => void}) {
   return (
     <Dialog isOpen width={720} maxHeight="90dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="Kontrolleri elinde tutmak ister misin?" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Kontrolleri elinde tutmak ister misin?')} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent>
             {error ? (
               <Banner
                 status="warning"
-                title="Telefon kumandası başlatılamadı"
-                description={`${error}. Bu cihaz ile telefonun aynı Wi-Fi ağında olduğundan emin ol; kumandayla kullanmaya devam edebilirsin.`}
+                title={tx('Telefon kumandası başlatılamadı')}
+                description={tx('{0}. Bu cihaz ile telefonun aynı Wi-Fi ağında olduğundan emin ol; kumandayla kullanmaya devam edebilirsin.', error)}
                 collapsible={false}
               />
             ) : !info ? (
               <Center padding={8}>
-                <Spinner size="lg" label="Kumanda hazırlanıyor…" />
+                <Spinner size="lg" label={tx('Kumanda hazırlanıyor…')} />
               </Center>
             ) : (
               <HStack gap={6} vAlign="center" wrap="wrap">
-                <QrCodeSvg value={info.url} size={220} label={`Telefon kumandası: ${info.address}`} />
+                <QrCodeSvg value={info.url} size={220} label={tx('Telefon kumandası: {0}', info.address)} />
                 <StackItem size="fill">
                   <VStack gap={3}>
                     <Text type="large">
-                      Telefonunun kamerasıyla QR kodu okut: telefonun bu ekranın kumandasına dönüşür. Yön tuşları,
-                      OK, Geri, fare (dokunmatik yüzey), klavye, oynat / duraklat, ses ve arama telefonundan.
+                      {tx('Telefonunun kamerasıyla QR kodu okut: telefonun bu ekranın kumandasına dönüşür. Yön tuşları, OK, Geri, fare (dokunmatik yüzey), klavye, oynat / duraklat, ses ve arama telefonundan.')}
                     </Text>
-                    <Text color="secondary">Telefon ve bu cihaz aynı Wi-Fi ağında olmalı.</Text>
+                    <Text color="secondary">{tx('Telefon ve bu cihaz aynı Wi-Fi ağında olmalı.')}</Text>
                     <VStack gap={1}>
                       <Text type="supporting" color="secondary">
-                        Okutamazsan tarayıcıda aç
+                        {tx('Okutamazsan tarayıcıda aç')}
                       </Text>
                       <Text type="large" weight="semibold" wordBreak="break-all">
                         http://{info.address}
@@ -112,9 +112,9 @@ export function PhoneRemoteDialog({onClose}: {onClose: () => void}) {
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Bir daha gösterme" variant="ghost" size="lg" onClick={neverAgain} />
-              {error && <Button label="Tekrar dene" variant="secondary" size="lg" onClick={() => setAttempt(a => a + 1)} />}
-              <Button label="Kumandayla devam et" variant="primary" size="lg" onClick={onClose} />
+              <Button label={tx('Bir daha gösterme')} variant="ghost" size="lg" onClick={neverAgain} />
+              {error && <Button label={tx('Tekrar dene')} variant="secondary" size="lg" onClick={() => setAttempt(a => a + 1)} />}
+              <Button label={tx('Kumandayla devam et')} variant="primary" size="lg" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

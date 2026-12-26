@@ -17,6 +17,7 @@ import {IptvSettingsDialog} from './IptvSettingsDialog';
 import {useIptvConfig} from './iptvStore';
 import {useIptvLibrary} from './iptvArchive';
 import {fold} from './robot';
+import {tx} from './tx';
 
 interface IptvLibraryProps {
   busyUrl: string | null;
@@ -65,9 +66,9 @@ export function IptvLibrary({busyUrl, onOpen}: IptvLibraryProps) {
       <>
         <EmptyState
           icon={<Icon icon={FilmReel} size="lg" />}
-          title="Henüz IPTV listen yok"
-          description="IPTV aboneliğinin M3U adresini ya da Xtream Codes bilgilerini eklersen, listedeki filmler ve diziler burada çıkar."
-          actions={<Button label="Liste ekle" variant="primary" icon={<Icon icon={ListPlus} />} onClick={() => setIsSettingsOpen(true)} />}
+          title={tx('Henüz IPTV listen yok')}
+          description={tx('IPTV aboneliğinin M3U adresini ya da Xtream Codes bilgilerini eklersen, listedeki filmler ve diziler burada çıkar.')}
+          actions={<Button label={tx('Liste ekle')} variant="primary" icon={<Icon icon={ListPlus} />} onClick={() => setIsSettingsOpen(true)} />}
         />
         {settings}
       </>
@@ -77,7 +78,7 @@ export function IptvLibrary({busyUrl, onOpen}: IptvLibraryProps) {
   if (isLoading && items.length === 0) {
     return (
       <Center padding={10}>
-        <Spinner size="lg" label="Filmler ve diziler getiriliyor (büyük listelerde biraz sürebilir)…" />
+        <Spinner size="lg" label={tx('Filmler ve diziler getiriliyor (büyük listelerde biraz sürebilir)…')} />
       </Center>
     );
   }
@@ -87,16 +88,16 @@ export function IptvLibrary({busyUrl, onOpen}: IptvLibraryProps) {
       <>
         <EmptyState
           icon={<Icon icon={FilmReel} size="lg" />}
-          title="Listende film ya da dizi bulunamadı"
+          title={tx('Listende film ya da dizi bulunamadı')}
           description={
             errorList.length > 0
               ? errorList.map(([name, err]) => `${name}: ${err}`).join(' • ')
-              : 'Listedeki kayıtların hepsi canlı kanal gibi görünüyor. Onları Canlı TV bölümünde izleyebilirsin.'
+              : tx('Listedeki kayıtların hepsi canlı kanal gibi görünüyor. Onları Canlı TV bölümünde izleyebilirsin.')
           }
           actions={
             <HStack gap={2}>
-              <Button label="Tekrar dene" onClick={reload} />
-              <Button label="Listeleri yönet" variant="secondary" onClick={() => setIsSettingsOpen(true)} />
+              <Button label={tx('Tekrar dene')} onClick={reload} />
+              <Button label={tx('Listeleri yönet')} variant="secondary" onClick={() => setIsSettingsOpen(true)} />
             </HStack>
           }
         />
@@ -110,7 +111,7 @@ export function IptvLibrary({busyUrl, onOpen}: IptvLibraryProps) {
       {errorList.length > 0 && (
         <Banner
           status="warning"
-          title="Bazı listeler açılamadı"
+          title={tx('Bazı listeler açılamadı')}
           description={errorList.map(([name, err]) => `${name}: ${err}`).join(' • ')}
         />
       )}
@@ -122,15 +123,15 @@ export function IptvLibrary({busyUrl, onOpen}: IptvLibraryProps) {
         }}
         hasDivider
       >
-        <Tab value="movie" label={`Filmler (${counts.movie})`} />
-        <Tab value="series" label={`Diziler (${counts.series})`} />
+        <Tab value="movie" label={tx('Filmler ({0})', counts.movie)} />
+        <Tab value="series" label={tx('Diziler ({0})', counts.series)} />
       </TabList>
       <HStack gap={2} vAlign="center" wrap="wrap">
         <TextInput
-          label="Arşivde ara"
+          label={tx('Arşivde ara')}
           isLabelHidden
           type="search"
-          placeholder={type === 'movie' ? 'Film adı…' : 'Dizi adı…'}
+          placeholder={type === 'movie' ? tx('Film adı…') : tx('Dizi adı…')}
           value={filter}
           onChange={setFilter}
           startIcon="search"
@@ -138,10 +139,10 @@ export function IptvLibrary({busyUrl, onOpen}: IptvLibraryProps) {
         />
         {config.lists.length > 1 && (
           <Selector
-            label="Liste"
+            label={tx('Liste')}
             isLabelHidden
             width={190}
-            options={[{value: 'all', label: 'Tüm listeler'}, ...config.lists.map(l => ({value: l.id, label: l.name}))]}
+            options={[{value: 'all', label: tx('Tüm listeler')}, ...config.lists.map(l => ({value: l.id, label: l.name}))]}
             value={listId}
             onChange={v => {
               setListId(v ?? 'all');
@@ -151,26 +152,26 @@ export function IptvLibrary({busyUrl, onOpen}: IptvLibraryProps) {
         )}
         {groups.length > 1 && (
           <Selector
-            label="Kategori"
+            label={tx('Kategori')}
             isLabelHidden
             width={220}
             hasSearch={groups.length > 12}
-            options={[{value: 'all', label: 'Tüm kategoriler'}, ...groups.map(g => ({value: g, label: g}))]}
+            options={[{value: 'all', label: tx('Tüm kategoriler')}, ...groups.map(g => ({value: g, label: g}))]}
             value={activeGroup}
             onChange={v => setGroup(v ?? 'all')}
           />
         )}
         <Button
-          label={isLoading ? 'Yenileniyor…' : 'Yenile'}
+          label={isLoading ? tx('Yenileniyor…') : tx('Yenile')}
           variant="ghost"
           icon={<Icon icon={ArrowClockwise} />}
           isDisabled={isLoading}
           onClick={reload}
         />
-        <Button label="Listeler" variant="secondary" icon={<Icon icon={ListPlus} />} onClick={() => setIsSettingsOpen(true)} />
+        <Button label={tx('Listeler')} variant="secondary" icon={<Icon icon={ListPlus} />} onClick={() => setIsSettingsOpen(true)} />
       </HStack>
       {shown.length === 0 ? (
-        <EmptyState isCompact title="Sonuç yok" description="Aramana ya da seçtiğin kategoriye uyan bir şey yok." />
+        <EmptyState isCompact title={tx('Sonuç yok')} description={tx('Aramana ya da seçtiğin kategoriye uyan bir şey yok.')} />
       ) : (
         <MediaGrid items={shown} isLoading={false} busyUrl={busyUrl} query={filter} onOpen={onOpen} onRetry={reload} />
       )}

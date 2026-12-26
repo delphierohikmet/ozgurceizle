@@ -70,6 +70,7 @@ import type {TmdbTitle} from './TmdbCards';
 import styles from './detail.module.css';
 import {isTauriRuntime} from './webApi';
 import {openWatchTogether} from './watchTogether';
+import {tx, uiLocale} from './tx';
 
 export interface DetailPageProps {
   /** Uygulamadaki içerik; oyuncu sayfasından gelen ve kataloğda olmayan yapımda null. */
@@ -223,7 +224,7 @@ function DetailBody({
             : {...item, episodes: []},
         );
       })
-      .catch(err => !cancelled && showToast({body: `Bölümler alınamadı: ${errorText(err)}`, type: 'error'}))
+      .catch(err => !cancelled && showToast({body: tx('Bölümler alınamadı: {0}', errorText(err)), type: 'error'}))
       .finally(() => !cancelled && setIsLoadingEpisodes(false));
     return () => {
       cancelled = true;
@@ -283,12 +284,12 @@ function DetailBody({
     ? ''
     : isSeries
       ? resume
-        ? `Devam et: ${resume.episode.season}. Sezon ${resume.episode.episode}. Bölüm`
+        ? tx('Devam et: {0}. Sezon {1}. Bölüm', resume.episode.season, resume.episode.episode)
         : episodes[0]
-          ? `${episodes[0].season}. Sezon ${episodes[0].episode}. Bölüm oynat`
+          ? tx('{0}. Sezon {1}. Bölüm oynat', episodes[0].season, episodes[0].episode)
           : t('detail.play')
       : movieProgress > 0
-        ? `İzlemeye devam et (%${Math.round(movieProgress * 100)})`
+        ? tx('İzlemeye devam et (%{0})', Math.round(movieProgress * 100))
         : t('detail.play');
   // Bölümler beklenirken kullanıcı yön tuşuna bastıysa odağı geri alma.
   useEffect(() => {
@@ -320,7 +321,7 @@ function DetailBody({
   const rating = item?.rating ? `IMDb ${item.rating}` : tmdb && tmdb.voteCount > 20 ? `TMDB ${tmdb.rating.toFixed(1)}` : null;
   const lengthLabel = isSeries
     ? tmdb?.numberOfSeasons
-      ? `${tmdb.numberOfSeasons} sezon`
+      ? tx('{0} sezon', tmdb.numberOfSeasons)
       : null
     : formatRuntime(tmdb?.runtime);
   const overview = tmdb?.overview || item?.description || '';
@@ -368,8 +369,8 @@ function DetailBody({
           <HStack gap={2}>
             {heroTrailer && (
               <IconButton
-                label={isTrailerMuted ? 'Fragman sesini aç' : 'Fragman sesini kapat'}
-                tooltip={isTrailerMuted ? 'Fragman sesini aç' : 'Fragman sesini kapat'}
+                label={isTrailerMuted ? tx('Fragman sesini aç') : tx('Fragman sesini kapat')}
+                tooltip={isTrailerMuted ? tx('Fragman sesini aç') : tx('Fragman sesini kapat')}
                 variant="secondary"
                 icon={<Icon icon={isTrailerMuted ? SpeakerSlash : SpeakerHigh} />}
                 onClick={() => sound(isTrailerMuted)}
@@ -404,9 +405,9 @@ function DetailBody({
               return (
                 <Token
                   key={g.id}
-                  label={g.name}
-                  description={target ? `${target} türündeki içerikleri göster` : undefined}
-                  aria-label={target ? `${g.name} — ${target} türündeki içerikleri göster` : undefined}
+                  label={tx(g.name)}
+                  description={target ? tx('{0} türündeki içerikleri göster', tx(target)) : undefined}
+                  aria-label={target ? tx('{0} — {1} türündeki içerikleri göster', tx(g.name), tx(target)) : undefined}
                   onClick={target ? () => onOpenGenre?.(target) : undefined}
                 />
               );
@@ -444,7 +445,7 @@ function DetailBody({
                 />
                 {hasPlayFocus && isSeries && episodes.length > 0 && (
                   <Button
-                    label="Bölümler"
+                    label={tx('Bölümler')}
                     variant="secondary"
                     size="lg"
                     icon={<Icon icon={ListBullets} />}
@@ -512,7 +513,7 @@ function DetailBody({
                 icon={<Heart weight={inFavorites ? 'fill' : 'regular'} />}
                 onClick={() => {
                   toggleInList(FAVORITES_ID, item);
-                  showToast({body: inFavorites ? `${item.title} favorilerden çıkarıldı` : `${item.title} → “Favorilerim”`, uniqueID: 'fav'});
+                  showToast({body: inFavorites ? tx('{0} favorilerden çıkarıldı', item.title) : tx('{0} → “Favorilerim”', item.title), uniqueID: 'fav'});
                 }}
               />
             )}
@@ -521,8 +522,7 @@ function DetailBody({
             <HStack gap={2} vAlign="center">
               <Icon icon={CalendarBlank} color="accent" />
               <Text color="accent" weight="semibold">
-                Yeni bölüm: {tmdb.nextEpisode.season}. Sezon {tmdb.nextEpisode.episode}. Bölüm •{' '}
-                {formatDate(tmdb.nextEpisode.airDate)}
+                {tx('Yeni bölüm: {0}. Sezon {1}. Bölüm • {2}', tmdb.nextEpisode.season, tmdb.nextEpisode.episode, formatDate(tmdb.nextEpisode.airDate))}
               </Text>
             </HStack>
           )}
@@ -567,12 +567,12 @@ function DetailBody({
 
         {/* ── Seri (koleksiyon), izleme sırasıyla ── */}
         {collection && collection.parts.length > 1 && (
-          <Rail title={collection.name} subtitle={`${collection.parts.length} film • çıkış sırasıyla`}>
+          <Rail title={collection.name} subtitle={tx('{0} film • çıkış sırasıyla', collection.parts.length)}>
             {collection.parts.map((part, index) => (
               <TmdbTitleCard
                 key={part.id}
                 title={part}
-                caption={[`${index + 1}. film`, part.year, part.id === tmdb?.ref.id ? 'bu film' : null].filter(Boolean).join(' • ')}
+                caption={[`${index + 1}. film`, part.year, part.id === tmdb?.ref.id ? tx('bu film') : null].filter(Boolean).join(' • ')}
                 isAvailable={!!matchCatalog(catalog, part)}
                 width={280}
                 onOpen={onOpenTitle}
@@ -583,7 +583,7 @@ function DetailBody({
 
         {/* ── Oyuncu kadrosu ── */}
         {tmdb && tmdb.cast.length > 0 && (
-          <Rail title={t('detail.castFull')} subtitle={`${tmdb.cast.length} kişi`}>
+          <Rail title={t('detail.castFull')} subtitle={tx('{0} kişi', tmdb.cast.length)}>
             {tmdb.cast.map(c => (
               <PersonCard key={c.id} id={c.id} name={c.name} role={c.character} profilePath={c.profilePath} onOpen={onOpenPerson} />
             ))}
@@ -592,7 +592,7 @@ function DetailBody({
 
         {/* ── Benzer içerikler ── */}
         {related.length > 0 && (
-          <Rail title={t('detail.similar')} subtitle="Uygulamada olanlar önce">
+          <Rail title={t('detail.similar')} subtitle={tx('Uygulamada olanlar önce')}>
             {related.map(r => (
               <TmdbTitleCard key={`${r.type}:${r.id}`} title={r} isAvailable={!!r.match} width={280} onOpen={onOpenTitle} />
             ))}
@@ -603,8 +603,7 @@ function DetailBody({
         {tmdb && <About tmdb={tmdb} isSeries={isSeries} />}
         {!tmdb && !isTmdbLoading && item && (
           <Text type="supporting" color="secondary">
-            Ek bilgi bulunamadı. Oyuncular, bölüm görselleri ve fragmanlar için Ayarlar → Görseller (TMDB) bölümünden
-            anahtar ekleyebilirsin.
+            {tx('Ek bilgi bulunamadı. Oyuncular, bölüm görselleri ve fragmanlar için Ayarlar → Görseller (TMDB) bölümünden anahtar ekleyebilirsin.')}
           </Text>
         )}
       </VStack>
@@ -669,26 +668,26 @@ function PeopleLinks({people, onOpen}: {people: Array<{id: number; name: string}
 
 function About({tmdb, isSeries}: {tmdb: TmdbDetails; isSeries: boolean}) {
   const rows: Array<[string, string | null]> = [
-    ['Özgün adı', tmdb.originalTitle !== tmdb.title ? tmdb.originalTitle : null],
-    [isSeries ? 'İlk yayın' : 'Çıkış tarihi', formatDate(tmdb.releaseDate)],
-    ['Son yayın', isSeries ? formatDate(tmdb.lastAirDate) : null],
-    ['Durum', tmdb.status || null],
-    ['Süre', formatRuntime(tmdb.runtime) ? `${formatRuntime(tmdb.runtime)}${isSeries ? ' (bölüm başına)' : ''}` : null],
-    ['Bölüm sayısı', isSeries && tmdb.numberOfEpisodes ? String(tmdb.numberOfEpisodes) : null],
-    ['Tür', tmdb.genres.map(g => g.name).join(', ') || null],
-    ['Yaş sınırı', tmdb.certification],
-    ['Senaryo', tmdb.writers.map(w => w.name).join(', ') || null],
-    ['Kanal', tmdb.networks.join(', ') || null],
-    ['Yapım', tmdb.companies.slice(0, 4).join(', ') || null],
-    ['Ülke', tmdb.countries.join(', ') || null],
-    ['Dil', tmdb.languages.slice(0, 4).join(', ') || null],
-    ['Seri', tmdb.collection?.name ?? null],
-    ['TMDB puanı', tmdb.voteCount ? `${tmdb.rating.toFixed(1)} (${tmdb.voteCount.toLocaleString('tr-TR')} oy)` : null],
-    ['Anahtar kelimeler', tmdb.keywords.join(', ') || null],
+    [tx('Özgün adı'), tmdb.originalTitle !== tmdb.title ? tmdb.originalTitle : null],
+    [isSeries ? tx('İlk yayın') : tx('Çıkış tarihi'), formatDate(tmdb.releaseDate)],
+    [tx('Son yayın'), isSeries ? formatDate(tmdb.lastAirDate) : null],
+    [tx('Durum'), tmdb.status || null],
+    [tx('Süre'), formatRuntime(tmdb.runtime) ? `${formatRuntime(tmdb.runtime)}${isSeries ? tx(' (bölüm başına)') : ''}` : null],
+    [tx('Bölüm sayısı'), isSeries && tmdb.numberOfEpisodes ? String(tmdb.numberOfEpisodes) : null],
+    [tx('Tür'), tmdb.genres.map(g => tx(g.name)).join(', ') || null],
+    [tx('Yaş sınırı'), tmdb.certification],
+    [tx('Senaryo'), tmdb.writers.map(w => w.name).join(', ') || null],
+    [tx('Kanal'), tmdb.networks.join(', ') || null],
+    [tx('Yapım'), tmdb.companies.slice(0, 4).join(', ') || null],
+    [tx('Ülke'), tmdb.countries.join(', ') || null],
+    [tx('Dil'), tmdb.languages.slice(0, 4).join(', ') || null],
+    [tx('Seri'), tmdb.collection?.name ?? null],
+    [tx('TMDB puanı'), tmdb.voteCount ? tx('{0} ({1} oy)', tmdb.rating.toFixed(1), tmdb.voteCount.toLocaleString(uiLocale())) : null],
+    [tx('Anahtar kelimeler'), tmdb.keywords.join(', ') || null],
   ];
   return (
     <VStack gap={3}>
-      <Heading level={2}>Hakkında</Heading>
+      <Heading level={2}>{tx('Hakkında')}</Heading>
       <Grid columns={{minWidth: 280, max: 3}} gap={4}>
         {rows
           .filter((row): row is [string, string] => !!row[1])
@@ -767,14 +766,14 @@ function Episodes({
     return seasons.map(s => {
       const info = tmdb?.seasons.find(x => x.number === s);
       const count = counts.get(s) || info?.episodeCount || 0;
-      return {value: String(s), label: `${info?.name && s === 0 ? info.name : `${s}. Sezon`}${count ? ` (${count} bölüm)` : ''}`};
+      return {value: String(s), label: `${info?.name && s === 0 ? info.name : tx('{0}. Sezon', s)}${count ? tx(' ({0} bölüm)', count) : ''}`};
     });
   }, [seasons, episodes, tmdb]);
   const rangeOptions = useMemo(
     () =>
       Array.from({length: pageCount}, (_, index) => ({
         value: String(index),
-        label: `Bölüm ${rows[index * pageSize].number}–${rows[Math.min(rows.length, (index + 1) * pageSize) - 1].number}`,
+        label: tx('Bölüm {0}–{1}', rows[index * pageSize].number, rows[Math.min(rows.length, (index + 1) * pageSize) - 1].number),
       })),
     [rows, pageCount],
   );
@@ -782,7 +781,7 @@ function Episodes({
   if (isLoading && seasons.length === 0) {
     return (
       <Center padding={8}>
-        <Spinner size="lg" label="Sezon ve bölümler getiriliyor" />
+        <Spinner size="lg" label={tx('Sezon ve bölümler getiriliyor')} />
       </Center>
     );
   }
@@ -790,8 +789,8 @@ function Episodes({
     return (
       <EmptyState
         isCompact
-        title="Bölüm listesi bulunamadı"
-        description="Bu kaynak bölüm listesi vermiyor; Oynat ile doğrudan açmayı deneyin."
+        title={tx('Bölüm listesi bulunamadı')}
+        description={tx('Bu kaynak bölüm listesi vermiyor; Oynat ile doğrudan açmayı deneyin.')}
       />
     );
   }
@@ -800,11 +799,11 @@ function Episodes({
     <VStack gap={4} className={styles.episodes}>
       <HStack gap={4} vAlign="center" wrap="wrap">
         <StackItem size="fill">
-          <Heading level={2}>Bölümler</Heading>
+          <Heading level={2}>{tx('Bölümler')}</Heading>
         </StackItem>
-        {isLoading && <Spinner size="sm" label="Kaynaktaki bölümler getiriliyor" />}
+        {isLoading && <Spinner size="sm" label={tx('Kaynaktaki bölümler getiriliyor')} />}
         <Selector
-          label="Sezon"
+          label={tx('Sezon')}
           isLabelHidden
           width={220}
           options={options}
@@ -818,7 +817,7 @@ function Episodes({
         />
         {isTv && pageCount > 1 && (
           <Selector
-            label="Bölüm aralığı"
+            label={tx('Bölüm aralığı')}
             isLabelHidden
             value={String(page)}
             options={rangeOptions}
@@ -827,13 +826,13 @@ function Episodes({
         )}
         {rows.some(r => r.episode) && (
           <Button
-            label="Bu sezonu izlendi işaretle"
+            label={tx('Bu sezonu izlendi işaretle')}
             variant="ghost"
             size="sm"
             onClick={() => {
               const list = rows.flatMap(r => (r.episode ? [r.episode] : []));
               markWatched(item, list);
-              showToast({body: `${season === 0 ? 'Özel bölümler' : `${season}. Sezon`}: ${list.length} bölüm izlendi işaretlendi`, uniqueID: 'season-watched'});
+              showToast({body: tx('{0}: {1} bölüm izlendi işaretlendi', season === 0 ? tx('Özel bölümler') : tx('{0}. Sezon', season), list.length), uniqueID: 'season-watched'});
             }}
           />
         )}
@@ -854,7 +853,7 @@ function Episodes({
               key={number}
               align="start"
               isDisabled={!episode}
-              aria-label={episode ? `${number}. ${meta?.name || episode.title || 'Bölüm'}` : undefined}
+              aria-label={episode ? `${number}. ${meta?.name || episode.title || tx('Bölüm')}` : undefined}
               onClick={episode ? () => onPlay(episode) : undefined}
               startContent={
                 <EpisodeStill
@@ -866,7 +865,7 @@ function Episodes({
               }
               label={
                 <Text weight="semibold" maxLines={1}>
-                  {number}. {meta?.name || episode?.title || 'Bölüm'}
+                  {number}. {meta?.name || episode?.title || tx('Bölüm')}
                 </Text>
               }
               description={
@@ -885,15 +884,15 @@ function Episodes({
               }
               endContent={
                 watched ? (
-                  <Token label="İzlendi" size="sm" color="green" icon={<Icon icon={CheckCircle} />} />
+                  <Token label={tx('İzlendi')} size="sm" color="green" icon={<Icon icon={CheckCircle} />} />
                 ) : left ? (
                   <Token label={left} size="sm" />
                 ) : resumeEpisode && episode?.url === resumeEpisode.url ? (
-                  <Token label="Sıradaki" size="sm" color="blue" />
+                  <Token label={tx('Sıradaki')} size="sm" color="blue" />
                 ) : isUpcoming ? (
-                  <Token label="Yakında" size="sm" color="yellow" />
+                  <Token label={tx('Yakında')} size="sm" color="yellow" />
                 ) : !episode ? (
-                  <Token label="Kaynakta yok" size="sm" />
+                  <Token label={tx('Kaynakta yok')} size="sm" />
                 ) : undefined
               }
             />
@@ -932,7 +931,7 @@ function EpisodeStill({
       )}
       {progress > 0 && (
         <div className={styles.stillProgress}>
-          <ProgressBar label="İzlenen kısım" isLabelHidden value={Math.round(progress * 100)} max={100} />
+          <ProgressBar label={tx('İzlenen kısım')} isLabelHidden value={Math.round(progress * 100)} max={100} />
         </div>
       )}
     </div>
@@ -955,9 +954,9 @@ function TrailerDialog({video, onClose}: {video: Video; onClose: () => void}) {
       />
       <HStack gap={2} padding={2} hAlign="end">
         <Text type="supporting" color="secondary">
-          Video açılmıyorsa:{' '}
+          {tx('Video açılmıyorsa:')}{' '}
           <Link href={`https://www.youtube.com/watch?v=${video.key}`} isExternalLink target="_blank">
-            YouTube’da aç
+            {tx('YouTube’da aç')}
           </Link>
         </Text>
       </HStack>
@@ -997,12 +996,12 @@ function MatchDialog({item, onSearch, onClose}: {item: MediaItem; onSearch: (que
     try {
       await setTmdbMatch(item, candidate);
       showToast({
-        body: candidate ? `Eşleşme değişti: ${candidate.title}${candidate.year ? ` (${candidate.year})` : ''}` : 'Otomatik eşleşmeye dönüldü',
+        body: candidate ? tx('Eşleşme değişti: {0}{1}', candidate.title, candidate.year ? ` (${candidate.year})` : '') : tx('Otomatik eşleşmeye dönüldü'),
         uniqueID: 'tmdb-match',
       });
       onClose();
     } catch (err) {
-      showToast({body: `Eşleşme kaydedilemedi: ${errorText(err)}`, type: 'error'});
+      showToast({body: tx('Eşleşme kaydedilemedi: {0}', errorText(err)), type: 'error'});
       setSavingId(null);
     }
   };
@@ -1010,21 +1009,20 @@ function MatchDialog({item, onSearch, onClose}: {item: MediaItem; onSearch: (que
   return (
     <Dialog isOpen width={640} maxHeight="88dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="Doğru yapımı seç" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Doğru yapımı seç')} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent>
             <VStack gap={4}>
               <Text color="secondary">
-                Açıklama, oyuncular ve görseller TMDB’de adı ve yılı tutan kayıttan gelir. Yanlış yapım gösteriliyorsa
-                doğrusunu seç; aynı adı ve yılı taşıyan kartlar da bu kaydı kullanır.
+                {tx('Açıklama, oyuncular ve görseller TMDB’de adı ve yılı tutan kayıttan gelir. Yanlış yapım gösteriliyorsa doğrusunu seç; aynı adı ve yılı taşıyan kartlar da bu kaydı kullanır.')}
               </Text>
-              <TextInput label="TMDB’de ara" value={query} onChange={setQuery} hasClear />
+              <TextInput label={tx('TMDB’de ara')} value={query} onChange={setQuery} hasClear />
               {results === null ? (
                 <Center padding={6}>
-                  <Spinner size="md" label="Aranıyor" />
+                  <Spinner size="md" label={tx('Aranıyor')} />
                 </Center>
               ) : results.length === 0 ? (
-                <EmptyState isCompact title="Sonuç yok" description="Özgün (İngilizce) adıyla aramayı dene." />
+                <EmptyState isCompact title={tx('Sonuç yok')} description={tx('Özgün (İngilizce) adıyla aramayı dene.')} />
               ) : (
                 <List hasDividers>
                   {results.map(candidate => {
@@ -1047,7 +1045,7 @@ function MatchDialog({item, onSearch, onClose}: {item: MediaItem; onSearch: (que
                               </Text>
                             )}
                             <Text type="supporting" color="secondary" maxLines={2}>
-                              {candidate.overview || 'Açıklama yok.'}
+                              {candidate.overview || tx('Açıklama yok.')}
                             </Text>
                           </VStack>
                         }
@@ -1055,7 +1053,7 @@ function MatchDialog({item, onSearch, onClose}: {item: MediaItem; onSearch: (que
                           savingId === candidate.id ? (
                             <Spinner size="sm" />
                           ) : candidate.id === currentId ? (
-                            <Token label="Şu anki" size="sm" color="green" />
+                            <Token label={tx('Şu anki')} size="sm" color="green" />
                           ) : undefined
                         }
                       />
@@ -1070,20 +1068,20 @@ function MatchDialog({item, onSearch, onClose}: {item: MediaItem; onSearch: (que
           <LayoutFooter>
             <HStack gap={2} hAlign="end" wrap="wrap">
               <Button
-                label="Uygulamada ara"
+                label={tx('Uygulamada ara')}
                 variant="ghost"
                 icon={<Icon icon={MagnifyingGlass} />}
                 onClick={() => onSearch(item.title)}
               />
               {isManualMatch(item) && (
                 <Button
-                  label="Otomatik eşleşmeye dön"
+                  label={tx('Otomatik eşleşmeye dön')}
                   variant="ghost"
                   isLoading={savingId === -1}
                   onClick={() => void choose(null)}
                 />
               )}
-              <Button label="Kapat" variant="secondary" onClick={onClose} />
+              <Button label={tx('Kapat')} variant="secondary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

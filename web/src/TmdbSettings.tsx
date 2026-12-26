@@ -15,6 +15,7 @@ import {DEBRID_SERVICES, debridConfig, setDebrid, testDebrid} from './debrid';
 import type {DebridService} from './debrid';
 import {isTauriRuntime} from './webApi';
 import {setYoutubeKey, testYoutubeKey, youtubeKey} from './youtube';
+import {tx} from './tx';
 
 function readStoredKey(): string {
   try {
@@ -46,7 +47,7 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
       const isValid = await testTmdbKey(trimmed);
       setIsChecking(false);
       if (!isValid) {
-        setError('TMDB bu anahtarı kabul etmedi. v3 “API Key” ya da v4 “API Read Access Token” olmalı.');
+        setError(tx('TMDB bu anahtarı kabul etmedi. v3 “API Key” ya da v4 “API Read Access Token” olmalı.'));
         return;
       }
     }
@@ -57,12 +58,12 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
         const isValid = await testYoutubeKey(ytTrimmed);
         setIsChecking(false);
         if (!isValid) {
-          setYtError('YouTube bu anahtarı kabul etmedi. Google Cloud’da “YouTube Data API v3” açık olmalı.');
+          setYtError(tx('YouTube bu anahtarı kabul etmedi. Google Cloud’da “YouTube Data API v3” açık olmalı.'));
           return;
         }
       }
       await setYoutubeKey(ytTrimmed);
-      showToast({body: 'YouTube anahtarı kaydedildi; liste yenilenince geçerli olur', uniqueID: 'youtube-key'});
+      showToast({body: tx('YouTube anahtarı kaydedildi; liste yenilenince geçerli olur'), uniqueID: 'youtube-key'});
     }
     const osTrimmed = osKey.trim();
     if (osTrimmed !== openSubtitlesKey()) {
@@ -77,7 +78,7 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
       }
       setOpenSubtitlesKey(osTrimmed);
       showToast({
-        body: osTrimmed ? 'OpenSubtitles anahtarı kaydedildi' : 'OpenSubtitles anahtarı silindi',
+        body: osTrimmed ? tx('OpenSubtitles anahtarı kaydedildi') : tx('OpenSubtitles anahtarı silindi'),
         uniqueID: 'opensubtitles-key',
       });
     }
@@ -89,11 +90,11 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
         try {
           const account = await testDebrid(debridNext);
           if (!account.isPremium) {
-            setDebridError(`${account.service} hesabında (${account.username}) premium üyelik yok; debrid bağlantıları açılmaz.`);
+            setDebridError(tx('{0} hesabında ({1}) premium üyelik yok; debrid bağlantıları açılmaz.', account.service, account.username));
             return;
           }
         } catch (e) {
-          setDebridError(`Anahtar doğrulanamadı: ${errorText(e)}`);
+          setDebridError(tx('Anahtar doğrulanamadı: {0}', errorText(e)));
           return;
         } finally {
           setIsChecking(false);
@@ -101,7 +102,7 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
       }
       await setDebrid(debridNext);
       showToast({
-        body: debridNext.token ? 'Debrid bağlandı; yeni açılan bölümlerde ek kaynaklar görünür' : 'Debrid kapatıldı',
+        body: debridNext.token ? tx('Debrid bağlandı; yeni açılan bölümlerde ek kaynaklar görünür') : tx('Debrid kapatıldı'),
         uniqueID: 'debrid-key',
       });
     }
@@ -110,7 +111,7 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
       return;
     }
     setTmdbKey(trimmed);
-    showToast({body: trimmed ? 'TMDB anahtarı kaydedildi' : 'Uygulamanın kendi anahtarına dönüldü', uniqueID: 'tmdb-key'});
+    showToast({body: trimmed ? tx('TMDB anahtarı kaydedildi') : tx('Uygulamanın kendi anahtarına dönüldü'), uniqueID: 'tmdb-key'});
     onClose();
   };
 
@@ -121,7 +122,7 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
     try {
       await saveAll();
     } catch (e) {
-      showToast({body: `Kaydedilemedi: ${errorText(e)}`, uniqueID: 'api-keys-error'});
+      showToast({body: tx('Kaydedilemedi: {0}', errorText(e)), uniqueID: 'api-keys-error'});
     } finally {
       setIsChecking(false);
     }
@@ -130,20 +131,19 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
   return (
     <Dialog isOpen purpose="form" onOpenChange={open => !open && onClose()} width={520}>
       <Layout
-        header={<DialogHeader title="API anahtarları" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('API anahtarları')} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent>
             <VStack gap={4}>
               <Text color="secondary">
-                Kartlardaki yatay görseller ve logolar TMDB’den gelir. themoviedb.org’da ücretsiz hesap açıp Ayarlar → API
-                sayfasından anahtar alabilirsin.
+                {tx('Kartlardaki yatay görseller ve logolar TMDB’den gelir. themoviedb.org’da ücretsiz hesap açıp Ayarlar → API sayfasından anahtar alabilirsin.')}
                 {hasBuiltInTmdbKey()
-                  ? ' Uygulamanın kendi anahtarı var; burayı boş bırakırsan o kullanılır.'
-                  : ' Anahtar girilmezse kartlarda afiş gösterilir.'}
+                  ? tx(' Uygulamanın kendi anahtarı var; burayı boş bırakırsan o kullanılır.')
+                  : tx(' Anahtar girilmezse kartlarda afiş gösterilir.')}
               </Text>
               <TextInput
-                label="TMDB API anahtarı"
-                placeholder="v3 API Key ya da v4 Read Access Token"
+                label={tx('TMDB API anahtarı')}
+                placeholder={tx('v3 API Key ya da v4 Read Access Token')}
                 value={key}
                 onChange={v => {
                   setKey(v);
@@ -154,12 +154,10 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
                 status={error ? {type: 'error', message: error} : undefined}
               />
               <Text color="secondary">
-                Resmî YouTube kanallarından (Arzu Film, TRT Arşiv…) anahtarsız yalnızca en çok izlenen ve en son yüklenen
-                15’er video gelir. Google Cloud’dan alınan ücretsiz bir “YouTube Data API v3” anahtarıyla kanal başına
-                yüzlerce video listelenir.
+                {tx('Resmî YouTube kanallarından (Arzu Film, TRT Arşiv…) anahtarsız yalnızca en çok izlenen ve en son yüklenen 15’er video gelir. Google Cloud’dan alınan ücretsiz bir “YouTube Data API v3” anahtarıyla kanal başına yüzlerce video listelenir.')}
               </Text>
               <TextInput
-                label="YouTube Data API anahtarı (isteğe bağlı)"
+                label={tx('YouTube Data API anahtarı (isteğe bağlı)')}
                 placeholder="AIza…"
                 value={ytKey}
                 onChange={v => {
@@ -173,12 +171,10 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
               {isTauriRuntime() && (
                 <>
                   <Text color="secondary">
-                    Debrid hesabın varsa sitelerdeki Streamtape, DoodStream, Voe gibi barındırıcı bağlantıları doğrudan,
-                    hızlı bir dosyaya çevrilir ve kaynak listesine ek seçenek olarak gelir. Anahtar yalnızca seçtiğin
-                    hizmete gönderilir. Anahtarı {DEBRID_SERVICES.find(s => s.value === debrid.service)?.keyUrl} sayfasından alabilirsin.
+                    {tx('Debrid hesabın varsa sitelerdeki Streamtape, DoodStream, Voe gibi barındırıcı bağlantıları doğrudan, hızlı bir dosyaya çevrilir ve kaynak listesine ek seçenek olarak gelir. Anahtar yalnızca seçtiğin hizmete gönderilir. Anahtarı')} {DEBRID_SERVICES.find(s => s.value === debrid.service)?.keyUrl} {tx('sayfasından alabilirsin.')}
                   </Text>
                   <SegmentedControl
-                    label="Debrid hizmeti"
+                    label={tx('Debrid hizmeti')}
                     value={debrid.service}
                     onChange={v => {
                       setDebridDraft(d => ({...d, service: v as DebridService}));
@@ -190,7 +186,7 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
                     ))}
                   </SegmentedControl>
                   <TextInput
-                    label="Debrid API anahtarı (isteğe bağlı)"
+                    label={tx('Debrid API anahtarı (isteğe bağlı)')}
                     type="password"
                     value={debrid.token}
                     onChange={v => {
@@ -202,12 +198,10 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
                     status={debridError ? {type: 'error', message: debridError} : undefined}
                   />
                   <Text color="secondary">
-                    Oynatıcının altyazı menüsündeki “İnternetten bul” OpenSubtitles’tan altyazı indirir (önce Türkçe).
-                    opensubtitles.com’da ücretsiz hesap açıp “API Consumers” sayfasından anahtar alabilirsin. Ücretsiz
-                    anahtarla günde birkaç indirme yapılabilir.
+                    {tx('Oynatıcının altyazı menüsündeki “İnternetten bul” OpenSubtitles’tan altyazı indirir (önce Türkçe). opensubtitles.com’da ücretsiz hesap açıp “API Consumers” sayfasından anahtar alabilirsin. Ücretsiz anahtarla günde birkaç indirme yapılabilir.')}
                   </Text>
                   <TextInput
-                    label="OpenSubtitles API anahtarı (isteğe bağlı)"
+                    label={tx('OpenSubtitles API anahtarı (isteğe bağlı)')}
                     value={osKey}
                     onChange={v => {
                       setOsKey(v);
@@ -225,8 +219,8 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Vazgeç" variant="ghost" onClick={onClose} />
-              <Button label="Kaydet" variant="primary" isLoading={isChecking} onClick={() => void save()} />
+              <Button label={tx('Vazgeç')} variant="ghost" onClick={onClose} />
+              <Button label={tx('Kaydet')} variant="primary" isLoading={isChecking} onClick={() => void save()} />
             </HStack>
           </LayoutFooter>
         }

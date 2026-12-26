@@ -16,6 +16,7 @@ import type {SubtitleTrack} from './api';
 import {errorText} from './api';
 import {formatBytes, getDownloadOptions} from './downloads';
 import type {DownloadChoice, DownloadOptions} from './downloads';
+import {tx} from './tx';
 
 /** Son seçilen indirme kalitesi (ör. "1080p"); bir dahaki indirmede o seçili gelir. */
 const QUALITY_KEY = 'ozgurceizle.downloadQuality';
@@ -115,19 +116,19 @@ export function DownloadChoiceDialog({
   return (
     <Dialog isOpen width={520} maxHeight="88dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="İndirme seçenekleri" subtitle={title} onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('İndirme seçenekleri')} subtitle={title} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent>
             {error ? (
-              <Banner status="error" title="Seçenekler alınamadı" description={error} collapsible={false} />
+              <Banner status="error" title={tx('Seçenekler alınamadı')} description={error} collapsible={false} />
             ) : !options ? (
               <Center padding={8}>
-                <Spinner size="lg" label="Kalite ve ses seçenekleri okunuyor…" />
+                <Spinner size="lg" label={tx('Kalite ve ses seçenekleri okunuyor…')} />
               </Center>
             ) : (
               <VStack gap={5}>
                 {options.kind === 'hls' && options.variants.length > 1 && (
-                  <RadioList label="Kalite" value={variant} onChange={setVariant}>
+                  <RadioList label={tx('Kalite')} value={variant} onChange={setVariant}>
                     {options.variants.map(v => (
                       <RadioListItem key={v.url} value={v.url} label={v.label} description={estimate(v.bandwidth)} />
                     ))}
@@ -135,28 +136,28 @@ export function DownloadChoiceDialog({
                 )}
                 {options.audio.length > 0 && (
                   <CheckboxList
-                    label="Ses"
-                    description="Seçilenler tek dosyada ayrı ses parçaları olur; oynatırken değiştirilebilir."
+                    label={tx('Ses')}
+                    description={tx('Seçilenler tek dosyada ayrı ses parçaları olur; oynatırken değiştirilebilir.')}
                     value={audio}
                     onChange={setAudio}>
                     {options.audio.map(a => (
-                      <CheckboxListItem key={a.url} value={a.url} label={a.name} description={a.isDefault ? 'Varsayılan' : undefined} />
+                      <CheckboxListItem key={a.url} value={a.url} label={a.name} description={a.isDefault ? tx('Varsayılan') : undefined} />
                     ))}
                   </CheckboxList>
                 )}
                 {subtitleChoices.length > 0 ? (
-                  <CheckboxList label="Altyazı" description="Video ile birlikte .vtt olarak kaydedilir." value={subs} onChange={setSubs}>
+                  <CheckboxList label={tx('Altyazı')} description={tx('Video ile birlikte .vtt olarak kaydedilir.')} value={subs} onChange={setSubs}>
                     {subtitleChoices.map(s => (
                       <CheckboxListItem key={s.url} value={s.url} label={s.name} description={s.language || undefined} />
                     ))}
                   </CheckboxList>
                 ) : (
-                  <Text color="secondary">Bu kaynakta altyazı yok.</Text>
+                  <Text color="secondary">{tx('Bu kaynakta altyazı yok.')}</Text>
                 )}
                 <Text type="supporting" color="secondary">
                   {options.kind === 'hls'
-                    ? 'İndirme bitince parçalar tek bir MP4 dosyasında birleştirilir (yeniden kodlama yok, kalite kaybı yok).'
-                    : 'Bu kaynak doğrudan video dosyası; olduğu gibi indirilir. Bağlantı koparsa kaldığı yerden devam eder.'}
+                    ? tx('İndirme bitince parçalar tek bir MP4 dosyasında birleştirilir (yeniden kodlama yok, kalite kaybı yok).')
+                    : tx('Bu kaynak doğrudan video dosyası; olduğu gibi indirilir. Bağlantı koparsa kaldığı yerden devam eder.')}
                 </Text>
               </VStack>
             )}
@@ -165,9 +166,9 @@ export function DownloadChoiceDialog({
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end" wrap="wrap">
-              <Button label="Vazgeç" variant="ghost" onClick={onClose} />
+              <Button label={tx('Vazgeç')} variant="ghost" onClick={onClose} />
               <Button
-                label="İndir"
+                label={tx('İndir')}
                 variant="primary"
                 icon={<Icon icon={DownloadSimple} />}
                 isDisabled={!options}

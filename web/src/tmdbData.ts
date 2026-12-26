@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import type {MediaItem} from './api';
 import {resolveTmdbRef, tmdb, useMatchVersion, useTmdbKey} from './artwork';
 import type {TmdbRef, TmdbType} from './artwork';
+import {tx, uiLocale} from './tx';
 
 /**
  * TMDB'den detay sayfası, sezon/bölüm ve oyuncu verisi. Türkçe metin
@@ -199,19 +200,19 @@ export interface PersonHit {
 type Raw = any;
 
 const DEPARTMENTS: Record<string, string> = {
-  Acting: 'Oyunculuk',
-  Directing: 'Yönetmenlik',
-  Writing: 'Senaryo',
-  Production: 'Yapımcılık',
-  Sound: 'Müzik ve ses',
-  Camera: 'Görüntü',
-  Editing: 'Kurgu',
-  Art: 'Sanat',
-  'Costume & Make-Up': 'Kostüm ve makyaj',
-  Crew: 'Ekip',
-  'Visual Effects': 'Görsel efekt',
-  Lighting: 'Işık',
-  Creator: 'Yaratıcı',
+  Acting: tx('Oyunculuk'),
+  Directing: tx('Yönetmenlik'),
+  Writing: tx('Senaryo'),
+  Production: tx('Yapımcılık'),
+  Sound: tx('Müzik ve ses'),
+  Camera: tx('Görüntü'),
+  Editing: tx('Kurgu'),
+  Art: tx('Sanat'),
+  'Costume & Make-Up': tx('Kostüm ve makyaj'),
+  Crew: tx('Ekip'),
+  'Visual Effects': tx('Görsel efekt'),
+  Lighting: tx('Işık'),
+  Creator: tx('Yaratıcı'),
 };
 
 export function departmentName(department: string): string {
@@ -219,15 +220,15 @@ export function departmentName(department: string): string {
 }
 
 const STATUSES: Record<string, string> = {
-  'Returning Series': 'Devam ediyor',
-  Ended: 'Sona erdi',
-  Canceled: 'İptal edildi',
-  'In Production': 'Yapım aşamasında',
-  Planned: 'Planlandı',
+  'Returning Series': tx('Devam ediyor'),
+  Ended: tx('Sona erdi'),
+  Canceled: tx('İptal edildi'),
+  'In Production': tx('Yapım aşamasında'),
+  Planned: tx('Planlandı'),
   Pilot: 'Pilot',
-  Released: 'Yayında',
-  'Post Production': 'Post prodüksiyon',
-  Rumored: 'Söylenti',
+  Released: tx('Yayında'),
+  'Post Production': tx('Post prodüksiyon'),
+  Rumored: tx('Söylenti'),
 };
 
 const yearOfDate = (date: string | null | undefined): string | null => (date && date.length >= 4 ? date.slice(0, 4) : null);
@@ -369,7 +370,7 @@ export function fetchDetails(ref: TmdbRef): Promise<TmdbDetails> {
       languages: (raw.spoken_languages ?? []).map((l: Raw) => l.name || l.english_name).filter(Boolean),
       companies: (raw.production_companies ?? []).map((c: Raw) => c.name),
       networks: (raw.networks ?? []).map((n: Raw) => n.name),
-      creators: (raw.created_by ?? []).map((c: Raw) => ({id: c.id, name: c.name, job: 'Yaratıcı', profilePath: c.profile_path ?? null})),
+      creators: (raw.created_by ?? []).map((c: Raw) => ({id: c.id, name: c.name, job: tx('Yaratıcı'), profilePath: c.profile_path ?? null})),
       directors: toCrew(credits?.crew, ['Director']),
       writers: toCrew(credits?.crew, ['Screenplay', 'Writer', 'Novel', 'Story']).slice(0, 4),
       cast: toCast(credits?.cast),
@@ -420,7 +421,7 @@ export function fetchSeason(tvId: number, season: number): Promise<TmdbSeason> {
     const genericName = (name: string) => /^(\d+\. Bölüm|Bölüm \d+|Episode \d+)$/i.test(name.trim());
     return {
       number: raw.season_number ?? season,
-      name: raw.name ?? `${season}. Sezon`,
+      name: raw.name ?? tx('{0}. Sezon', season),
       overview: raw.overview ?? '',
       posterPath: raw.poster_path ?? null,
       airDate: raw.air_date || null,
@@ -535,7 +536,7 @@ export function fetchExtras(ref: TmdbRef): Promise<TmdbExtras> {
       .slice(0, 8)
       .map(r => ({
         id: String(r.id),
-        author: r.author_details?.name || r.author || 'Anonim',
+        author: r.author_details?.name || r.author || tx('Anonim'),
         rating: typeof r.author_details?.rating === 'number' ? r.author_details.rating : null,
         content: r.content.replace(/\r/g, '').trim(),
         createdAt: typeof r.created_at === 'string' ? r.created_at.slice(0, 10) : null,
@@ -662,14 +663,14 @@ export function useEpisodeStill(item: MediaItem | null, season: number | null, e
 export function formatDate(date: string | null | undefined): string | null {
   if (!date) return null;
   const d = new Date(`${date}T00:00:00`);
-  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'});
+  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(uiLocale(), {day: 'numeric', month: 'long', year: 'numeric'});
 }
 
 export function formatRuntime(minutes: number | null | undefined): string | null {
   if (!minutes) return null;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return h ? (m ? `${h} sa ${m} dk` : `${h} sa`) : `${m} dk`;
+  return h ? (m ? tx('{0} sa {1} dk', h, m) : tx('{0} sa', h)) : tx('{0} dk', m);
 }
 
 export function ageOf(birthday: string | null, deathday: string | null): number | null {

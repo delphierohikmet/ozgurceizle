@@ -15,6 +15,7 @@ import {installTvNavigation, isTvForced} from './tv';
 import {getSettings, useSettings, useThemeMode} from './settings';
 import {installErrorLog} from './errorLog';
 import {installPhoneRemoteKeys} from './remoteControl';
+import {tx} from './tx';
 
 installErrorLog();
 
@@ -90,7 +91,7 @@ if (root) {
             <Suspense
               fallback={
                 <Center minHeight="100dvh">
-                  <Spinner size="xl" label="Açılıyor…" />
+                  <Spinner size="xl" label={tx('Açılıyor…')} />
                 </Center>
               }>
               <Screen />

@@ -56,6 +56,7 @@ import {isTauriRuntime} from './webApi';
 import {DownloadChoiceDialog} from './DownloadChoiceDialog';
 import type {DownloadChoice} from './downloads';
 import {sourceDisplayName} from './sourceLabel';
+import {tx} from './tx';
 
 interface PlayerProps {
   title: string;
@@ -129,7 +130,7 @@ const stillWatchingDue = () => autoAdvanceStreak >= STILL_WATCHING_AFTER;
 
 /** "1. Sezon 3. Bölüm · Adı" (ad bölüm numarasının tekrarıysa yazılmaz). */
 function episodeLine(ep: EpisodeItem): string {
-  const numbered = `${ep.season}. Sezon ${ep.episode}. Bölüm`;
+  const numbered = tx('{0}. Sezon {1}. Bölüm', ep.season, ep.episode);
   return ep.title && !/^\d+\. bölüm$/i.test(ep.title.trim()) ? `${numbered} · ${ep.title}` : numbered;
 }
 
@@ -224,9 +225,9 @@ export function Player({
 
   useEffect(() => {
     if (randomStart) {
-      showToast({body: `Rastgele: ${title}. Beğenmezsen “Başka bir tane”.`, uniqueID: 'player-resume'});
+      showToast({body: tx('Rastgele: {0}. Beğenmezsen “Başka bir tane”.', title), uniqueID: 'player-resume'});
     } else if (resumeAt > 0) {
-      showToast({body: `Kaldığın yerden devam ediliyor (${formatTime(resumeAt)})`, uniqueID: 'player-resume'});
+      showToast({body: tx('Kaldığın yerden devam ediliyor ({0})', formatTime(resumeAt)), uniqueID: 'player-resume'});
     }
     // Only for the position the player opened with, not for source switches.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -342,14 +343,14 @@ export function Player({
       const hit = state.hits[state.next];
       if (!hit) {
         showToast({
-          body: state.hits.length ? 'Başka altyazı kalmadı' : 'OpenSubtitles’ta altyazı bulunamadı',
+          body: state.hits.length ? tx('Başka altyazı kalmadı') : tx('OpenSubtitles’ta altyazı bulunamadı'),
           uniqueID: 'player-subtitle-search',
         });
         return null;
       }
       state.next += 1;
       const text = await downloadSubtitle(hit.fileId);
-      showToast({body: `Altyazı eklendi: ${hitLabel(hit)}`, uniqueID: 'player-subtitle-search'});
+      showToast({body: tx('Altyazı eklendi: {0}', hitLabel(hit)), uniqueID: 'player-subtitle-search'});
       return {label: hitLabel(hit), text, language: hit.language};
     } catch (e) {
       showToast({body: String(e), uniqueID: 'player-subtitle-search'});
@@ -426,8 +427,8 @@ export function Player({
       const cfg = getSettings();
       const details = series?.title ?? historyItem?.title ?? title;
       const qualitySuffix = variant?.quality ? ` • ${variant.quality}` : '';
-      const baseState = isLive ? 'Canlı TV' : episode ? `${episodeTitle(episode)}${qualitySuffix}` : `Film${qualitySuffix}`;
-      const state = playing ? baseState : `${baseState} • Duraklatıldı`;
+      const baseState = isLive ? tx('Canlı TV') : episode ? `${episodeTitle(episode)}${qualitySuffix}` : tx('Film{0}', qualitySuffix);
+      const state = playing ? baseState : tx('{0} • Duraklatıldı', baseState);
       updateDiscordPresence({
         details,
         state,
@@ -529,7 +530,7 @@ export function Player({
     state.running = true;
     state.attempts += 1;
     state.lastAt = Date.now();
-    showToast({body: 'Bağlantı yenileniyor, kaldığın yerden devam edilecek…', uniqueID: 'player-refresh'});
+    showToast({body: tx('Bağlantı yenileniyor, kaldığın yerden devam edilecek…'), uniqueID: 'player-refresh'});
     try {
       const fresh = series && episode
         ? await api.episodeStream(series, episode, true)
@@ -591,7 +592,7 @@ export function Player({
       if (variantIndex + 1 < sources.length) {
         const next = sources[variantIndex + 1];
         showToast({
-          body: `${sourceDisplayName(variant?.label ?? '', variantIndex)} açılamadı, “${sourceDisplayName(next.label, variantIndex + 1)}” deneniyor…`,
+          body: tx('{0} açılamadı, “{1}” deneniyor…', sourceDisplayName(variant?.label ?? '', variantIndex), sourceDisplayName(next.label, variantIndex + 1)),
           uniqueID: 'player-fallback',
         });
         activateVariant(variantIndex + 1, true);
@@ -603,7 +604,7 @@ export function Player({
         if (retry.count < LIVE_RETRIES) {
           retry.count += 1;
           retry.stable = 0;
-          showToast({body: `Yayın koptu, yeniden bağlanılıyor… (${retry.count}/${LIVE_RETRIES})`, uniqueID: 'player-fallback'});
+          showToast({body: tx('Yayın koptu, yeniden bağlanılıyor… ({0}/{1})', retry.count, LIVE_RETRIES), uniqueID: 'player-fallback'});
           window.clearTimeout(retry.timer);
           retry.timer = window.setTimeout(() => {
             setTriedModes([]);
@@ -614,7 +615,7 @@ export function Player({
           return;
         }
       }
-      showToast({body: `Video akışı oynatılamadı: ${message}`, type: 'error', uniqueID: 'player-fallback'});
+      showToast({body: tx('Video akışı oynatılamadı: {0}', message), type: 'error', uniqueID: 'player-fallback'});
     },
     [triedModes, mode, variantIndex, sources, variant, showToast, activateVariant, isLive],
   );
@@ -636,13 +637,13 @@ export function Player({
 
   const marks = useMemo<TimelineMark[]>(
     () => [
-      ...(openedAt.current > 30 ? [{kind: 'resume' as const, start: openedAt.current, label: 'Kaldığın yer'}] : []),
-      ...(activeIntro ? [{kind: 'intro' as const, start: activeIntro.start, end: activeIntro.end, label: 'Giriş jeneriği'}] : []),
+      ...(openedAt.current > 30 ? [{kind: 'resume' as const, start: openedAt.current, label: tx('Kaldığın yer')}] : []),
+      ...(activeIntro ? [{kind: 'intro' as const, start: activeIntro.start, end: activeIntro.end, label: tx('Giriş jeneriği')}] : []),
       ...(nextEpisode
         ? [
             aniSkip?.creditsAt && mediaDuration
-              ? {kind: 'credits' as const, start: aniSkip.creditsAt, end: mediaDuration, label: 'Son jenerik'}
-              : {kind: 'credits' as const, fromEnd: 30, label: 'Son jenerik'},
+              ? {kind: 'credits' as const, start: aniSkip.creditsAt, end: mediaDuration, label: tx('Son jenerik')}
+              : {kind: 'credits' as const, fromEnd: 30, label: tx('Son jenerik')},
           ]
         : []),
     ],
@@ -658,7 +659,7 @@ export function Player({
             type: 'series',
             subtitle: episode
               ? episodeMeta?.name
-                ? `${episode.season}. Sezon ${episode.episode}. Bölüm · ${episodeMeta.name}`
+                ? tx('{0}. Sezon {1}. Bölüm · {2}', episode.season, episode.episode, episodeMeta.name)
                 : episodeLine(episode)
               : undefined,
             description: episodeMeta?.overview || tmdb?.overview || series.description || undefined,
@@ -787,7 +788,7 @@ export function Player({
       if (Date.now() < sleep.until) return;
       playerRef.current?.pause();
       setSleepTimer({mode: 'off'});
-      showToast({body: 'Uyku zamanlayıcısı: oynatma durduruldu', uniqueID: 'player-sleep'});
+      showToast({body: tx('Uyku zamanlayıcısı: oynatma durduruldu'), uniqueID: 'player-sleep'});
     }, 5000);
     return () => window.clearInterval(t);
   }, [sleep, showToast]);
@@ -795,13 +796,13 @@ export function Player({
   const sleepSection = useMemo<SettingsSection>(
     () => ({
       id: 'sleep',
-      label: 'Uyku zamanlayıcısı',
+      label: tx('Uyku zamanlayıcısı'),
       icon: <Icon icon={Moon} />,
       value: sleep.mode === 'time' ? String(sleep.minutes) : sleep.mode,
       options: [
-        {value: 'off', label: 'Kapalı'},
-        ...SLEEP_MINUTES.map(m => ({value: String(m), label: `${m} dakika sonra durdur`})),
-        {value: 'end', label: series && episode ? 'Bu bölüm bitince durdur' : 'Film bitince durdur'},
+        {value: 'off', label: tx('Kapalı')},
+        ...SLEEP_MINUTES.map(m => ({value: String(m), label: tx('{0} dakika sonra durdur', m)})),
+        {value: 'end', label: series && episode ? tx('Bu bölüm bitince durdur') : tx('Film bitince durdur')},
       ],
       onChange: (value: string) => {
         if (value === 'off') setSleepTimer({mode: 'off'});
@@ -846,10 +847,10 @@ export function Player({
         deleteAfterWatch,
         choice,
       });
-      showToast({body: `İndirme başlatıldı: ${downloadTitle}. İlerlemeyi Ayarlar → Araçlar → İndirilenler'de görebilirsin.`, uniqueID: 'player-download'});
+      showToast({body: tx('İndirme başlatıldı: {0}. İlerlemeyi Ayarlar → Araçlar → İndirilenler\'de görebilirsin.', downloadTitle), uniqueID: 'player-download'});
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err || 'Bilinmeyen hata');
-      showToast({body: `İndirme başlatılamadı: ${detail}`, type: 'error', uniqueID: 'player-download'});
+      const detail = err instanceof Error ? err.message : String(err || tx('Bilinmeyen hata'));
+      showToast({body: tx('İndirme başlatılamadı: {0}', detail), type: 'error', uniqueID: 'player-download'});
     } finally {
       setIsDownloadBusy(false);
     }
@@ -863,7 +864,7 @@ export function Player({
         const activeId = recordingIdRef.current;
         await invoke('iptv_record_stop', {id: activeId});
         setRecordingId(null);
-        showToast({body: 'IPTV kaydı durduruldu', uniqueID: 'player-record'});
+        showToast({body: tx('IPTV kaydı durduruldu'), uniqueID: 'player-record'});
       } else {
         const recordTitle = activeLiveChannel?.name || title;
         const id = `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -874,11 +875,11 @@ export function Player({
           referer: variant.referer || undefined,
         });
         setRecordingId(id);
-        showToast({body: `IPTV kaydı başlatıldı: ${recordTitle}`, uniqueID: 'player-record'});
+        showToast({body: tx('IPTV kaydı başlatıldı: {0}', recordTitle), uniqueID: 'player-record'});
       }
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err || 'Bilinmeyen hata');
-      showToast({body: `IPTV kaydı işlemi başarısız: ${detail}`, type: 'error', uniqueID: 'player-record'});
+      const detail = err instanceof Error ? err.message : String(err || tx('Bilinmeyen hata'));
+      showToast({body: tx('IPTV kaydı işlemi başarısız: {0}', detail), type: 'error', uniqueID: 'player-record'});
     } finally {
       setIsRecordBusy(false);
     }
@@ -1007,8 +1008,8 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
     const hasNext = variantIndex + 1 < sources.length;
     showToast({
       body: hasNext
-        ? 'Teşekkürler. Bildirim panoya kopyalandı (GitHub Issues için); sıradaki kaynağa geçiliyor.'
-        : 'Teşekkürler. Bildirim panoya kopyalandı (GitHub Issues için).',
+        ? tx('Teşekkürler. Bildirim panoya kopyalandı (GitHub Issues için); sıradaki kaynağa geçiliyor.')
+        : tx('Teşekkürler. Bildirim panoya kopyalandı (GitHub Issues için).'),
       uniqueID: 'player-report',
     });
     if (hasNext) activateVariant(variantIndex + 1, true);
@@ -1020,7 +1021,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'source',
-              label: 'Kaynak / dublaj',
+              label: tx('Kaynak / dublaj'),
               icon: <Icon icon={StackIcon} />,
               value: String(variantIndex),
               options: sources.map((s, i) => ({
@@ -1037,15 +1038,15 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'intro',
-              label: 'Giriş (jenerik)',
+              label: tx('Giriş (jenerik)'),
               icon: <Icon icon={FastForward} />,
               value: '',
               options: [
-                {value: 'start', label: 'Giriş şu an başlıyor', description: 'Bu dizinin bütün bölümleri için'},
-                {value: 'end', label: 'Giriş şu an bitti', description: 'Sonraki bölümlerde “Girişi atla” çıkar'},
-                ...(intro ? [{value: 'clear', label: 'İşareti sil'}] : []),
+                {value: 'start', label: tx('Giriş şu an başlıyor'), description: tx('Bu dizinin bütün bölümleri için')},
+                {value: 'end', label: tx('Giriş şu an bitti'), description: tx('Sonraki bölümlerde “Girişi atla” çıkar')},
+                ...(intro ? [{value: 'clear', label: tx('İşareti sil')}] : []),
                 ...(!intro && autoIntro
-                  ? [{value: 'forget', label: 'Otomatik bulunan yanlış', description: 'Bu dizi için yeniden öğrenilir'}]
+                  ? [{value: 'forget', label: tx('Otomatik bulunan yanlış'), description: tx('Bu dizi için yeniden öğrenilir')}]
                   : []),
               ],
               onChange: (value: string) => {
@@ -1053,14 +1054,14 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
                 if (value === 'forget') {
                   forgetTemplate(introKey);
                   setAutoIntro(null);
-                  showToast({body: 'Otomatik giriş işareti silindi; sonraki bölümlerden yeniden öğrenilecek', uniqueID: 'player-intro'});
+                  showToast({body: tx('Otomatik giriş işareti silindi; sonraki bölümlerden yeniden öğrenilecek'), uniqueID: 'player-intro'});
                   return;
                 }
                 if (value === 'clear') clearIntro(introKey);
                 else markIntro(introKey, value as 'start' | 'end', playerRef.current?.getCurrentTime() ?? 0);
                 setIntro(introFor(introKey));
                 showToast({
-                  body: value === 'clear' ? 'Giriş işareti silindi' : value === 'start' ? 'Giriş başlangıcı kaydedildi' : 'Giriş bitişi kaydedildi',
+                  body: value === 'clear' ? tx('Giriş işareti silindi') : value === 'start' ? tx('Giriş başlangıcı kaydedildi') : tx('Giriş bitişi kaydedildi'),
                   uniqueID: 'player-intro',
                 });
               },
@@ -1071,20 +1072,20 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'lists',
-              label: 'Listeye ekle',
+              label: tx('Listeye ekle'),
               icon: <Icon icon={BookmarkSimple} />,
               value: '',
               options: lists.map(l => ({
                 value: l.id,
                 label: `${inLists.has(l.id) ? '✓ ' : ''}${l.name}`,
-                description: inLists.has(l.id) ? 'Listede; seçince çıkar' : undefined,
+                description: inLists.has(l.id) ? tx('Listede; seçince çıkar') : undefined,
               })),
               onChange: (id: string) => {
                 const list = lists.find(l => l.id === id);
                 if (!list || !listTarget) return;
                 const had = inLists.has(id);
                 toggleInList(id, listTarget);
-                showToast({body: had ? `“${list.name}” listesinden çıkarıldı` : `“${list.name}” listesine eklendi`, uniqueID: 'player-list'});
+                showToast({body: had ? tx('“{0}” listesinden çıkarıldı', list.name) : tx('“{0}” listesine eklendi', list.name), uniqueID: 'player-list'});
               },
             },
           ]
@@ -1093,14 +1094,14 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'offline-download',
-              label: 'İndir',
+              label: tx('İndir'),
               icon: <Icon icon={DownloadSimple} />,
               value: '',
               options: [
                 {
                   value: 'open',
-                  label: isDownloadBusy ? 'İndirme başlatılıyor…' : 'Cihaza indir',
-                  description: 'Çevrimdışı izlemek için ses/altyazı ve kalite seç',
+                  label: isDownloadBusy ? tx('İndirme başlatılıyor…') : tx('Cihaza indir'),
+                  description: tx('Çevrimdışı izlemek için ses/altyazı ve kalite seç'),
                 },
               ],
               onChange: () => {
@@ -1113,20 +1114,20 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'iptv-record',
-              label: recordingId ? 'Kaydı durdur' : 'Kaydet',
+              label: recordingId ? tx('Kaydı durdur') : tx('Kaydet'),
               icon: <Icon icon={recordingId ? StopCircle : RecordIcon} />,
               value: recordingId ? 'recording' : 'idle',
               options: [
                 {
                   value: recordingId ? 'stop' : 'start',
                   label: isRecordBusy
-                    ? 'İşleniyor…'
+                    ? tx('İşleniyor…')
                     : recordingId
-                      ? 'Canlı kaydı durdur'
-                      : 'Canlı yayını kaydet',
+                      ? tx('Canlı kaydı durdur')
+                      : tx('Canlı yayını kaydet'),
                   description: recordingId
-                    ? 'Aktif kaydı sonlandırıp dosyaya yazar'
-                    : 'Yayını yerel dosyaya kaydetmeye başla',
+                    ? tx('Aktif kaydı sonlandırıp dosyaya yazar')
+                    : tx('Yayını yerel dosyaya kaydetmeye başla'),
                 },
               ],
               onChange: () => {
@@ -1139,12 +1140,12 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'channel-step',
-              label: 'Kanal değiştir',
+              label: tx('Kanal değiştir'),
               icon: <Icon icon={ArrowsVertical} />,
               value: '',
               options: [
-                {value: 'prev', label: 'Önceki kanal', description: 'Kısayol: Page Up'},
-                {value: 'next', label: 'Sonraki kanal', description: 'Kısayol: Page Down'},
+                {value: 'prev', label: tx('Önceki kanal'), description: tx('Kısayol: Page Up')},
+                {value: 'next', label: tx('Sonraki kanal'), description: tx('Kısayol: Page Down')},
               ],
               onChange: (value: string) => onChannelStep(value === 'prev' ? -1 : 1),
             },
@@ -1154,14 +1155,14 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'shuffle',
-              label: 'Başka bir tane',
+              label: tx('Başka bir tane'),
               icon: <Icon icon={Shuffle} />,
               value: '',
               options: [
                 {
                   value: 'next',
-                  label: isShuffling ? 'Seçiliyor…' : 'Rastgele başka içerik',
-                  description: 'Başka bir film veya bölüme geç',
+                  label: isShuffling ? tx('Seçiliyor…') : tx('Rastgele başka içerik'),
+                  description: tx('Başka bir film veya bölüme geç'),
                 },
               ],
               onChange: () => {
@@ -1174,12 +1175,12 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         ? [
             {
               id: 'mini-player',
-              label: 'Mini oynatıcı',
+              label: tx('Mini oynatıcı'),
               icon: <Icon icon={PictureInPicture} />,
               value: isMiniPlayer ? 'on' : 'off',
               options: [
-                {value: 'off', label: 'Kapalı', description: 'Normal pencere boyutu'},
-                {value: 'on', label: 'Açık (her zaman üstte)', description: 'Küçük pencere, konumu hatırlanır'},
+                {value: 'off', label: tx('Kapalı'), description: tx('Normal pencere boyutu')},
+                {value: 'on', label: tx('Açık (her zaman üstte)'), description: tx('Küçük pencere, konumu hatırlanır')},
               ],
               onChange: (value: string) => {
                 const want = value === 'on';
@@ -1190,29 +1191,29 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         : []),
       {
         id: 'cast',
-        label: 'Televizyona gönder',
+        label: tx('Televizyona gönder'),
         icon: <Icon icon={Screencast} />,
         value: '',
-        options: [{value: 'open', label: 'Chromecast ya da TV sayfası…', description: 'Video televizyonda kaldığı yerden sürer'}],
+        options: [{value: 'open', label: tx('Chromecast ya da TV sayfası…'), description: tx('Video televizyonda kaldığı yerden sürer')}],
         onChange: () => void openCast(),
       },
       ...(variant
         ? [
             {
               id: 'report',
-              label: 'Sorun bildir',
+              label: tx('Sorun bildir'),
               icon: <Icon icon={Warning} />,
               value: '',
               options: [
                 {
                   value: 'broken',
-                  label: 'Bu kaynak çalışmıyor',
-                  description: 'Site bir hafta boyunca listenin sonuna iner; bildirim metni panoya kopyalanır.',
+                  label: tx('Bu kaynak çalışmıyor'),
+                  description: tx('Site bir hafta boyunca listenin sonuna iner; bildirim metni panoya kopyalanır.'),
                 },
                 {
                   value: 'log',
-                  label: 'Hata günlüğünü kaydet',
-                  description: `${errorLogCount()} kayıt • tek dosya, kişisel veri içermez`,
+                  label: tx('Hata günlüğünü kaydet'),
+                  description: tx('{0} kayıt • tek dosya, kişisel veri içermez', errorLogCount()),
                 },
               ],
               onChange: (value: string) => {
@@ -1223,10 +1224,10 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
                 void saveErrorLog().then(
                   ({path}) =>
                     showToast({
-                      body: path ? `Hata günlüğü kaydedildi: ${path}` : 'Hata günlüğü panoya kopyalandı',
+                      body: path ? tx('Hata günlüğü kaydedildi: {0}', path) : tx('Hata günlüğü panoya kopyalandı'),
                       uniqueID: 'player-log',
                     }),
-                  () => showToast({body: 'Hata günlüğü kaydedilemedi', type: 'error', uniqueID: 'player-log'}),
+                  () => showToast({body: tx('Hata günlüğü kaydedilemedi'), type: 'error', uniqueID: 'player-log'}),
                 );
               },
             },
@@ -1325,7 +1326,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
     }
     if (getSleepTimer().mode === 'end') {
       setSleepTimer({mode: 'off'});
-      showToast({body: 'Uyku zamanlayıcısı: bittiği için durduruldu', uniqueID: 'player-sleep'});
+      showToast({body: tx('Uyku zamanlayıcısı: bittiği için durduruldu'), uniqueID: 'player-sleep'});
       return;
     }
     if (!series || !episode || !nextEpisode || nextCancelled) return;
@@ -1333,14 +1334,14 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
       setAskStillWatching(true);
       return;
     }
-    showToast({body: `Sonraki bölüme geçiliyor: ${episodeTitle(nextEpisode)}`, uniqueID: 'player-next-episode'});
+    showToast({body: tx('Sonraki bölüme geçiliyor: {0}', episodeTitle(nextEpisode)), uniqueID: 'player-next-episode'});
     goToNext(true);
   }, [historyItem, series, episode, nextEpisode, nextCancelled, showToast, goToNext]);
 
   if (!media || !variant) return null;
 
   const stage = (
-    <PlayerStage ref={stageRef} label={`${title} oynatıcısı`} fullscreenMode={isFullscreen ? 'fallback' : null}>
+    <PlayerStage ref={stageRef} label={tx('{0} oynatıcısı', title)} fullscreenMode={isFullscreen ? 'fallback' : null}>
       <HlsPlayer
         key={`${variant.streamUrl}|${mode}|${refreshNonce}`}
         ref={playerRef}
@@ -1362,7 +1363,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         startAt={resumeAt}
         startAtFraction={randomStart}
         marks={isLive ? undefined : marks}
-        panelLabel={hasChannelList ? 'Kanallar' : 'Bölümler'}
+        panelLabel={hasChannelList ? tx('Kanallar') : tx('Bölümler')}
         onEpisodesOpen={
           hasChannelList
             ? () => setIsChannelsOpen(!isChannelsOpen)
@@ -1395,7 +1396,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
               <strong>{limitText.title}</strong>
               <small>{limitText.description}</small>
               <div className={endStyles.endActions}>
-                <Button label="Kapat" variant="primary" onClick={() => void close()} />
+                <Button label={tx('Kapat')} variant="primary" onClick={() => void close()} />
               </div>
             </div>
           ) : undefined
@@ -1404,13 +1405,13 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
           askStillWatching && nextEpisode ? (
             <Card padding={3}>
               <VStack gap={2}>
-                <Text weight="semibold">Hâlâ izliyor musun?</Text>
+                <Text weight="semibold">{tx('Hâlâ izliyor musun?')}</Text>
                 <HStack gap={2}>
-                  <Button label="Vazgeç" variant="secondary" onClick={() => {
+                  <Button label={tx('Vazgeç')} variant="secondary" onClick={() => {
                     setAskStillWatching(false);
                     setNextCancelled(true);
                   }} />
-                  <Button label="Devam et" variant="primary" icon={<Icon icon={FastForward} />} onClick={() => goToNext(false)} />
+                  <Button label={tx('Devam et')} variant="primary" icon={<Icon icon={FastForward} />} onClick={() => goToNext(false)} />
                 </HStack>
               </VStack>
             </Card>
@@ -1420,7 +1421,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
                 <AspectRatio ratio={16 / 9} fit="cover">
                   <img
                     src={nextEpisodeStill}
-                    alt={nextEpisodeName || `Sıradaki bölüm ${nextEpisode.season}x${String(nextEpisode.episode).padStart(2, '0')}`}
+                    alt={nextEpisodeName || tx('Sıradaki bölüm {0}x{1}', nextEpisode.season, String(nextEpisode.episode).padStart(2, '0'))}
                     loading="lazy"
                     decoding="async"
                     onError={() => setNextStillFailed(true)}
@@ -1430,7 +1431,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
               <VStack gap={2} padding={3}>
                 <VStack gap={0.5}>
                   <Text type="supporting" color="secondary" maxLines={1}>
-                    {`Sıradaki: ${nextEpisode.season}x${String(nextEpisode.episode).padStart(2, '0')}${countdown !== null ? ` · ${countdown} sn` : ''}`}
+                    {tx('Sıradaki: {0}x{1}{2}', nextEpisode.season, String(nextEpisode.episode).padStart(2, '0'), countdown !== null ? tx(' · {0} sn', countdown) : '')}
                   </Text>
                   {nextEpisodeName && (
                     <Text weight="semibold" maxLines={2}>
@@ -1441,7 +1442,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
                 <HStack gap={2}>
                   {countdown !== null && (
                     <Button
-                      label="İptal"
+                      label={tx('İptal')}
                       variant="secondary"
                       size="sm"
                       onClick={() => {
@@ -1451,7 +1452,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
                     />
                   )}
                   <Button
-                    label="Şimdi oynat"
+                    label={tx('Şimdi oynat')}
                     variant="primary"
                     size="sm"
                     icon={<Icon icon={FastForward} />}
@@ -1462,7 +1463,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
             </Card>
           ) : inIntro && activeIntro ? (
             <Button
-              label="Girişi atla"
+              label={tx('Girişi atla')}
               variant="secondary"
               icon={<Icon icon={FastForward} />}
               onClick={() => {

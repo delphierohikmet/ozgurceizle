@@ -10,6 +10,7 @@ import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { CaretRight, Check } from '@phosphor-icons/react';
 import styles from './player.module.css';
+import {tx} from '../tx';
 
 export interface SettingsOption {
   value: string;
@@ -149,7 +150,7 @@ export default function PlayerSettings({
                   <span className={styles.sheetTitle}><Text type="label" weight="semibold">{active.label}</Text></span>
                   {optionList(active)}
                 </div>
-              ) : <Text color="secondary">Seçenek yok</Text>}
+              ) : <Text color="secondary">{tx('Seçenek yok')}</Text>}
             </BottomSheet>
           )}
         </BottomSheet>

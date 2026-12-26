@@ -7,6 +7,8 @@
  * avoid redundant texture uploads, and cleanly releases all GPU resources and
  * the WebGL context on `destroy()`.
  */
+import {tx} from '../tx';
+
 
 export interface WebGlUpscalerOptions {
   /**
@@ -210,7 +212,7 @@ export class WebGlUpscaler {
     this.onUnavailable = options.onUnavailable;
 
     if (!this.initWebGl()) {
-      this.onUnavailable?.('WebGL bağlamı başlatılamadı');
+      this.onUnavailable?.(tx('WebGL bağlamı başlatılamadı'));
       return;
     }
 
@@ -325,7 +327,7 @@ export class WebGlUpscaler {
 
   private readonly handleContextLost = (event: Event) => {
     event.preventDefault();
-    this.fail('WebGL bağlamı kayboldu');
+    this.fail(tx('WebGL bağlamı kayboldu'));
   };
 
   private readonly handleStaticFrame = () => {
@@ -391,7 +393,7 @@ export class WebGlUpscaler {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       this.hasRenderedFrame = true;
     } catch {
-      this.fail('Bu kaynakta WebGL keskinleştirme kullanılamıyor');
+      this.fail(tx('Bu kaynakta WebGL keskinleştirme kullanılamıyor'));
     }
   }
 

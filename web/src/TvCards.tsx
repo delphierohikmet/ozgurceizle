@@ -9,6 +9,7 @@ import {useArtwork, useIsDarkLogo} from './artwork';
 import {CardFallback} from './CardFallback';
 import {progressRatio, useHistoryEntry} from './history';
 import {metaOf, useMetaGenres, useMetaVersion} from './meta';
+import {tx} from './tx';
 import styles from './tvcard.module.css';
 
 /**
@@ -88,7 +89,7 @@ export const TvPosterCard = memo(function TvPosterCard({
         {isActive && caption && <span className={styles.badge}>{caption}</span>}
         {isBusy && (
           <div className={styles.busy}>
-            <Spinner size="md" label="Kaynaklar hazırlanıyor…" />
+            <Spinner size="md" label={tx('Kaynaklar hazırlanıyor…')} />
           </div>
         )}
         {progress > 0 && (
@@ -107,7 +108,7 @@ export function TvRowInfo({item, caption}: {item: MediaItem; caption?: string}) 
   const genres = useMetaGenres(item);
   const description = item.description ?? metaOf(item)?.description ?? null;
   const line = [
-    item.mediaType === 'series' ? 'Dizi' : 'Film',
+    item.mediaType === 'series' ? tx('Dizi') : tx('Film'),
     item.year,
     item.rating ? `IMDb ${item.rating}` : null,
     genres || null,

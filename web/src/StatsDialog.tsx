@@ -13,8 +13,9 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {ChartBar} from '@phosphor-icons/react';
 
 import {durationLabel, summarize, useStats} from './stats';
+import {tx, uiLocale} from './tx';
 
-const KIND_LABELS = {movie: 'Film', series: 'Dizi', live: 'Canlı TV'} as const;
+const KIND_LABELS = {movie: tx('Film'), series: tx('Dizi'), live: tx('Canlı TV')} as const;
 
 function Tile({label, seconds}: {label: string; seconds: number}) {
   return (
@@ -43,10 +44,10 @@ export function StatsDialog({onClose}: {onClose: () => void}) {
       <Layout
         header={
           <DialogHeader
-            title="İzleme istatistikleri"
+            title={tx('İzleme istatistikleri')}
             subtitle={
               s.total > 0
-                ? `Bu ay ${durationLabel(s.month)} izledin; en çok ${KIND_LABELS[favoriteKind].toLocaleLowerCase('tr-TR')}`
+                ? tx('Bu ay {0} izledin; en çok {1}', durationLabel(s.month), KIND_LABELS[favoriteKind].toLocaleLowerCase(uiLocale()))
                 : undefined
             }
             onOpenChange={open => !open && onClose()}
@@ -57,20 +58,20 @@ export function StatsDialog({onClose}: {onClose: () => void}) {
             {s.total === 0 ? (
               <EmptyState
                 icon={<Icon icon={ChartBar} size="lg" />}
-                title="Henüz veri yok"
-                description="Bir şeyler izledikçe burada ne kadar ve en çok neyi izlediğin görünür."
+                title={tx('Henüz veri yok')}
+                description={tx('Bir şeyler izledikçe burada ne kadar ve en çok neyi izlediğin görünür.')}
               />
             ) : (
               <VStack gap={6}>
                 <Grid columns={{minWidth: 130, max: 4}} gap={3}>
-                  <Tile label="Bugün" seconds={s.today} />
-                  <Tile label="Son 7 gün" seconds={s.week} />
-                  <Tile label="Bu ay" seconds={s.month} />
-                  <Tile label="Toplam" seconds={s.total} />
+                  <Tile label={tx('Bugün')} seconds={s.today} />
+                  <Tile label={tx('Son 7 gün')} seconds={s.week} />
+                  <Tile label={tx('Bu ay')} seconds={s.month} />
+                  <Tile label={tx('Toplam')} seconds={s.total} />
                 </Grid>
 
                 <VStack gap={3}>
-                  <Heading level={3}>Neyi izliyorsun</Heading>
+                  <Heading level={3}>{tx('Neyi izliyorsun')}</Heading>
                   {(Object.keys(KIND_LABELS) as (keyof typeof KIND_LABELS)[]).map(kind => (
                     <ProgressBar
                       key={kind}
@@ -83,17 +84,17 @@ export function StatsDialog({onClose}: {onClose: () => void}) {
                 </VStack>
 
                 <VStack gap={3}>
-                  <Heading level={3}>Son 14 gün</Heading>
+                  <Heading level={3}>{tx('Son 14 gün')}</Heading>
                   {recentDays.length === 0 && (
                     <Text type="supporting" color="secondary">
-                      Son 14 günde izleme yok.
+                      {tx('Son 14 günde izleme yok.')}
                     </Text>
                   )}
                   {recentDays.map(d => (
                     <HStack key={d.day} gap={3} vAlign="center">
                       <StackItem size="fill">
                         <ProgressBar
-                          label={new Date(`${d.day}T12:00:00`).toLocaleDateString('tr-TR', {
+                          label={new Date(`${d.day}T12:00:00`).toLocaleDateString(uiLocale(), {
                             weekday: 'short',
                             day: 'numeric',
                             month: 'short',
@@ -111,7 +112,7 @@ export function StatsDialog({onClose}: {onClose: () => void}) {
 
                 {s.top.length > 0 && (
                 <VStack gap={2}>
-                  <Heading level={3}>En çok izlediklerin</Heading>
+                  <Heading level={3}>{tx('En çok izlediklerin')}</Heading>
                   <List hasDividers density="compact">
                     {s.top.map((t, i) => (
                       <ListItem
@@ -130,7 +131,7 @@ export function StatsDialog({onClose}: {onClose: () => void}) {
                 )}
 
                 <Text type="supporting" color="secondary">
-                  Yalnızca oynayan süre sayılır, ileri sarılan kısımlar sayılmaz. Veriler yalnızca bu cihazda tutulur.
+                  {tx('Yalnızca oynayan süre sayılır, ileri sarılan kısımlar sayılmaz. Veriler yalnızca bu cihazda tutulur.')}
                 </Text>
               </VStack>
             )}
@@ -139,7 +140,7 @@ export function StatsDialog({onClose}: {onClose: () => void}) {
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Tamam" variant="primary" onClick={onClose} />
+              <Button label={tx('Tamam')} variant="primary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

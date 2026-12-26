@@ -16,6 +16,7 @@ import {
 import type {Icon as PhosphorIcon} from '@phosphor-icons/react';
 
 import styles from './contextmenu.module.css';
+import {tx} from './tx';
 
 interface Entry {
   label: string;
@@ -81,7 +82,7 @@ export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; o
         const edit: Entry[] = [];
         if (selected && !readOnly) {
           edit.push({
-            label: 'Kes',
+            label: tx('Kes'),
             icon: Scissors,
             shortcut: 'Ctrl+X',
             run: () => {
@@ -90,10 +91,10 @@ export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; o
             },
           });
         }
-        if (selected) edit.push({label: 'Kopyala', icon: Copy, shortcut: 'Ctrl+C', run: () => void navigator.clipboard?.writeText(selected)});
+        if (selected) edit.push({label: tx('Kopyala'), icon: Copy, shortcut: 'Ctrl+C', run: () => void navigator.clipboard?.writeText(selected)});
         if (!readOnly) {
           edit.push({
-            label: 'Yapıştır',
+            label: tx('Yapıştır'),
             icon: ClipboardText,
             shortcut: 'Ctrl+V',
             run: () => {
@@ -102,7 +103,7 @@ export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; o
           });
         }
         edit.push({
-          label: 'Tümünü seç',
+          label: tx('Tümünü seç'),
           icon: TextAa,
           shortcut: 'Ctrl+A',
           run: () => {
@@ -113,36 +114,36 @@ export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; o
         });
         groups.push(edit);
       } else if (selection.trim()) {
-        groups.push([{label: 'Kopyala', icon: Copy, shortcut: 'Ctrl+C', run: () => void navigator.clipboard?.writeText(selection)}]);
+        groups.push([{label: tx('Kopyala'), icon: Copy, shortcut: 'Ctrl+C', run: () => void navigator.clipboard?.writeText(selection)}]);
       }
 
       // Dış bağlantının üstünde: adresi panoya kopyala.
       const link = target?.closest<HTMLAnchorElement>('a[href^="http"]');
       if (link) {
         const href = link.href;
-        groups.push([{label: 'Bağlantıyı kopyala', icon: LinkSimple, run: () => void navigator.clipboard?.writeText(href)}]);
+        groups.push([{label: tx('Bağlantıyı kopyala'), icon: LinkSimple, run: () => void navigator.clipboard?.writeText(href)}]);
       }
 
       const card = target?.closest<HTMLElement>('[data-card], [data-tv-card]');
       if (card) {
         const opener = card.querySelector<HTMLElement>('button, a, [role="button"]') ?? card;
-        groups.push([{label: 'Aç', icon: ArrowSquareOut, run: () => opener.click()}]);
+        groups.push([{label: tx('Aç'), icon: ArrowSquareOut, run: () => opener.click()}]);
       }
 
       const app: Entry[] = [];
       const {onSearch: search, onSettings: settings} = actions.current;
-      if (search) app.push({label: 'Ara', icon: MagnifyingGlass, run: search});
+      if (search) app.push({label: tx('Ara'), icon: MagnifyingGlass, run: search});
       const isFull = Boolean(document.fullscreenElement);
       app.push({
-        label: isFull ? 'Tam ekrandan çık' : 'Tam ekran',
+        label: isFull ? tx('Tam ekrandan çık') : tx('Tam ekran'),
         icon: isFull ? ArrowsIn : ArrowsOut,
         run: () => {
           if (document.fullscreenElement) void document.exitFullscreen();
           else void document.documentElement.requestFullscreen?.();
         },
       });
-      app.push({label: 'Yenile', icon: ArrowClockwise, run: () => window.location.reload()});
-      if (settings) app.push({label: 'Ayarlar', icon: GearSix, run: settings});
+      app.push({label: tx('Yenile'), icon: ArrowClockwise, run: () => window.location.reload()});
+      if (settings) app.push({label: tx('Ayarlar'), icon: GearSix, run: settings});
       groups.push(app);
 
       // Klavyeden (Menü tuşu / Shift+F10) açılınca fare konumu 0,0 gelir: odaklı öğenin yanında aç.
@@ -226,7 +227,7 @@ export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; o
     <nav
       ref={ref}
       role="menu"
-      aria-label="Menü"
+      aria-label={tx('Menü')}
       className={styles.menu}
       style={{left: pos?.left ?? menu.x, top: pos?.top ?? menu.y, visibility: pos ? 'visible' : 'hidden'}}
       onContextMenu={e => e.preventDefault()}>

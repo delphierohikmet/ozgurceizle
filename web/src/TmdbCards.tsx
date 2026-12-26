@@ -12,6 +12,7 @@ import {tmdbImage} from './artwork';
 import type {TmdbType} from './artwork';
 import {CardFallback} from './CardFallback';
 import {titleKey} from './titleKey';
+import {tx} from './tx';
 import cardStyles from './card.module.css';
 import styles from './detail.module.css';
 
@@ -99,13 +100,13 @@ export const TmdbTitleCard = memo(function TmdbTitleCard({
           </div>
           {isAvailable && (
             <div className={cardStyles.badge}>
-              <Token label="Uygulamada" size="sm" color="green" />
+              <Token label={tx('Uygulamada')} size="sm" color="green" />
             </div>
           )}
         </div>
         <HStack gap={2} vAlign="center" justify="between" padding={2}>
           <Text type="supporting" color="secondary" maxLines={1}>
-            {caption ?? [title.year, title.type === 'tv' ? 'Dizi' : 'Film'].filter(Boolean).join(' • ')}
+            {caption ?? [title.year, title.type === 'tv' ? tx('Dizi') : tx('Film')].filter(Boolean).join(' • ')}
           </Text>
           {!!title.rating && (
             <HStack gap={0.5} vAlign="center">

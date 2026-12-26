@@ -29,6 +29,7 @@ import {isTv} from './tv';
 import {useCardSizes, useSettings} from './settings';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {CardFallback} from './CardFallback';
+import {tx} from './tx';
 import styles from './card.module.css';
 
 const SKELETON_COUNT = 18;
@@ -83,13 +84,13 @@ export function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, on
     return (
       <EmptyState
         icon={<Icon icon={MagnifyingGlass} size="lg" />}
-        title={query ? 'Sonuç bulunamadı' : 'Gösterilecek içerik yok'}
+        title={query ? tx('Sonuç bulunamadı') : tx('Gösterilecek içerik yok')}
         description={
           query
-            ? `“${query}” için hiçbir sağlayıcıda eşleşme yok. Farklı bir yazım deneyin.`
-            : 'Sağlayıcılara ulaşılamadı ya da filtre tüm içerikleri gizliyor.'
+            ? tx('“{0}” için hiçbir sağlayıcıda eşleşme yok. Farklı bir yazım deneyin.', query)
+            : tx('Sağlayıcılara ulaşılamadı ya da filtre tüm içerikleri gizliyor.')
         }
-        actions={<Button label="Tekrar dene" onClick={onRetry} />}
+        actions={<Button label={tx('Tekrar dene')} onClick={onRetry} />}
       />
     );
   }
@@ -101,7 +102,7 @@ export function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, on
           onRemove ? (
             <VStack key={item.url} gap={2}>
               <BackdropCard item={item} isBusy={busyUrl === item.url} onOpen={onOpen} />
-              <Button label={removeLabel ?? 'Kaldır'} variant="secondary" size="sm" onClick={() => onRemove(item)} />
+              <Button label={removeLabel ?? tx('Kaldır')} variant="secondary" size="sm" onClick={() => onRemove(item)} />
             </VStack>
           ) : (
             <BackdropCard key={item.url} item={item} isBusy={busyUrl === item.url} onOpen={onOpen} />
@@ -111,7 +112,7 @@ export function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, on
       {visibleLimit < items.length && (
         <Center>
           <Button
-            label={`Daha fazla göster (${items.length - visibleLimit > pageSize ? `${pageSize}+` : items.length - visibleLimit})`}
+            label={tx('Daha fazla göster ({0})', items.length - visibleLimit > pageSize ? `${pageSize}+` : items.length - visibleLimit)}
             variant="secondary"
             onClick={() => setVisibleLimit(limit => limit + pageSize)}
           />
@@ -139,7 +140,7 @@ export const MediaCard = memo(function MediaCard({
   /** Fixed card width for carousels; grid cards size to their column. */
   width?: number;
 }) {
-  const meta = caption ?? [item.year, item.mediaType === 'series' ? 'Dizi' : 'Film'].filter(Boolean).join(' • ');
+  const meta = caption ?? [item.year, item.mediaType === 'series' ? tx('Dizi') : tx('Film')].filter(Boolean).join(' • ');
   const watch = watchState(useHistoryEntry(item));
   const newEpisodes = newEpisodeCount(useFollowState(item.mediaType === 'series' ? item : null));
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
@@ -174,7 +175,7 @@ export const MediaCard = memo(function MediaCard({
         </AspectRatio>
         {watch.progress && (
           <ProgressBar
-            label="İzlenen kısım"
+            label={tx('İzlenen kısım')}
             isLabelHidden
             value={Math.round(progressRatio(watch.progress) * 100)}
             max={100}
@@ -201,23 +202,23 @@ export const MediaCard = memo(function MediaCard({
             <HStack gap={2} vAlign="center">
               <Spinner size="sm" />
               <Text type="supporting" color="accent" maxLines={1}>
-                Kaynaklar hazırlanıyor…
+                {tx('Kaynaklar hazırlanıyor…')}
               </Text>
             </HStack>
           ) : newEpisodes > 0 ? (
             <Text type="supporting" color="accent" weight="semibold" maxLines={1}>
-              {newEpisodes === 1 ? 'Yeni bölüm' : `${newEpisodes} yeni bölüm`}
+              {newEpisodes === 1 ? tx('Yeni bölüm') : tx('{0} yeni bölüm', newEpisodes)}
             </Text>
           ) : watch.isWatched ? (
             <HStack gap={1} vAlign="center">
               <Icon icon={CheckCircle} size="xsm" color="success" />
               <Text type="supporting" color="secondary" maxLines={1}>
-                İzlendi
+                {tx('İzlendi')}
               </Text>
             </HStack>
           ) : isUpcomingItem(item) ? (
             <Text type="supporting" color="accent" weight="semibold" maxLines={1}>
-              Yakında
+              {tx('Yakında')}
             </Text>
           ) : (
             <Text type="supporting" color="accent" maxLines={1}>
@@ -281,7 +282,7 @@ export const BackdropCard = memo(function BackdropCard({
   const genres = useMetaGenres(item);
   const watch = watchState(useHistoryEntry(item));
   const newEpisodes = newEpisodeCount(useFollowState(item.mediaType === 'series' ? item : null));
-  const meta = caption ?? [item.year, item.mediaType === 'series' ? 'Dizi' : 'Film', genres].filter(Boolean).join(' • ');
+  const meta = caption ?? [item.year, item.mediaType === 'series' ? tx('Dizi') : tx('Film'), genres].filter(Boolean).join(' • ');
   const hover = useHoverPreview();
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const logo = isBare && !still && art?.logo && failedLogo !== art.logo ? art.logo : null;
@@ -343,17 +344,17 @@ export const BackdropCard = memo(function BackdropCard({
           </div>
           {isBare && caption && <span className={styles.caption}>{caption}</span>}
           {isBare && newEpisodes > 0 && (
-            <span className={styles.flag}>{newEpisodes === 1 ? 'Yeni bölüm' : `${newEpisodes} yeni bölüm`}</span>
+            <span className={styles.flag}>{newEpisodes === 1 ? tx('Yeni bölüm') : tx('{0} yeni bölüm', newEpisodes)}</span>
           )}
           {isBusy && (
             <div className={styles.busy}>
-              <Spinner size="md" label="Kaynaklar hazırlanıyor…" />
+              <Spinner size="md" label={tx('Kaynaklar hazırlanıyor…')} />
             </div>
           )}
           {watch.progress && (
             <div className={styles.progress}>
               <ProgressBar
-                label="İzlenen kısım"
+                label={tx('İzlenen kısım')}
                 isLabelHidden
                 value={Math.round(progressRatio(watch.progress) * 100)}
                 max={100}
@@ -365,18 +366,18 @@ export const BackdropCard = memo(function BackdropCard({
         <HStack gap={2} vAlign="center" justify="between" padding={2}>
           {art?.isUpcoming && (
             <Text type="supporting" color="accent" weight="semibold" maxLines={1}>
-              Yakında
+              {tx('Yakında')}
             </Text>
           )}
           {newEpisodes > 0 ? (
             <Text type="supporting" color="accent" weight="semibold" maxLines={1}>
-              {newEpisodes === 1 ? 'Yeni bölüm' : `${newEpisodes} yeni bölüm`}
+              {newEpisodes === 1 ? tx('Yeni bölüm') : tx('{0} yeni bölüm', newEpisodes)}
             </Text>
           ) : watch.isWatched && !caption ? (
             <HStack gap={1} vAlign="center">
               <Icon icon={CheckCircle} size="xsm" color="success" />
               <Text type="supporting" color="secondary" maxLines={1}>
-                İzlendi
+                {tx('İzlendi')}
               </Text>
             </HStack>
           ) : (
@@ -455,7 +456,7 @@ export const Top10Card = memo(function Top10Card({
         <VStack gap={0.5}>
           <Text weight="semibold" maxLines={1}>{item.title}</Text>
           <Text type="supporting" color="secondary" maxLines={1}>
-            {[item.year, item.mediaType === 'series' ? 'Dizi' : 'Film', item.rating && `★ ${item.rating}`].filter(Boolean).join('  ·  ')}
+            {[item.year, item.mediaType === 'series' ? tx('Dizi') : tx('Film'), item.rating && `★ ${item.rating}`].filter(Boolean).join('  ·  ')}
           </Text>
         </VStack>
       </VStack>

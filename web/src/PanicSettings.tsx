@@ -12,6 +12,7 @@ import {useToast} from '@astryxdesign/core/Toast';
 
 import {errorText} from './api';
 import {DEFAULT_PANIC_SHORTCUT, changePanicShortcut, shortcutFromEvent, usePanicShortcut} from './panic';
+import {tx} from './tx';
 
 /**
  * "Panik tuşu" settings: what it does, the current shortcut, turning it off
@@ -61,7 +62,7 @@ export function PanicSettings({onClose}: {onClose: () => void}) {
       }
       setIsRecording(false);
       setHint(null);
-      void apply(next, `Panik tuşu artık ${next}`);
+      void apply(next, tx('Panik tuşu artık {0}', next));
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -71,34 +72,32 @@ export function PanicSettings({onClose}: {onClose: () => void}) {
   return (
     <Dialog isOpen onOpenChange={open => !open && onClose()} width={520}>
       <Layout
-        header={<DialogHeader title="Panik tuşu" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Panik tuşu')} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent>
             <VStack gap={5}>
               <Text color="secondary">
-                Biri odaya girdiğinde tek tuşla bütün programı gizler: video durur, pencere ekrandan ve görev
-                çubuğundan kaybolur. Aynı tuşa tekrar bastığında pencere geri gelir ve video kaldığı yerden sürer.
-                Program arka plandayken, başka bir pencere öndeyken de çalışır.
+                {tx('Biri odaya girdiğinde tek tuşla bütün programı gizler: video durur, pencere ekrandan ve görev çubuğundan kaybolur. Aynı tuşa tekrar bastığında pencere geri gelir ve video kaldığı yerden sürer. Program arka plandayken, başka bir pencere öndeyken de çalışır.')}
               </Text>
 
               {!isAvailable ? (
                 <Banner
                   status="info"
-                  title="Bu cihazda yok"
-                  description="Panik tuşu yalnızca Windows, macOS ve Linux sürümünde çalışır."
+                  title={tx('Bu cihazda yok')}
+                  description={tx('Panik tuşu yalnızca Windows, macOS ve Linux sürümünde çalışır.')}
                   collapsible={false}
                 />
               ) : (
                 <>
                   <Switch
-                    label="Panik tuşu açık"
-                    description={shortcut ? undefined : 'Kapalıyken hiçbir tuş programı gizlemez.'}
+                    label={tx('Panik tuşu açık')}
+                    description={shortcut ? undefined : tx('Kapalıyken hiçbir tuş programı gizlemez.')}
                     value={shortcut !== null}
                     isLoading={isSaving}
                     onChange={on =>
                       void (on
-                        ? apply(lastShortcut, `Panik tuşu açıldı: ${lastShortcut}`)
-                        : apply('', 'Panik tuşu kapatıldı'))
+                        ? apply(lastShortcut, tx('Panik tuşu açıldı: {0}', lastShortcut))
+                        : apply('', tx('Panik tuşu kapatıldı')))
                     }
                   />
 
@@ -108,7 +107,7 @@ export function PanicSettings({onClose}: {onClose: () => void}) {
                         <StackItem size="fill">
                           <VStack gap={1}>
                             <Text type="supporting" color="secondary">
-                              {isRecording ? 'Yeni kısayola bas… (vazgeçmek için Esc)' : 'Şu anki kısayol'}
+                              {isRecording ? tx('Yeni kısayola bas… (vazgeçmek için Esc)') : tx('Şu anki kısayol')}
                             </Text>
                             {isRecording ? (
                               <Heading level={3}>…</Heading>
@@ -118,7 +117,7 @@ export function PanicSettings({onClose}: {onClose: () => void}) {
                           </VStack>
                         </StackItem>
                         <Button
-                          label={isRecording ? 'Vazgeç' : 'Değiştir'}
+                          label={isRecording ? tx('Vazgeç') : tx('Değiştir')}
                           variant="secondary"
                           isDisabled={isSaving}
                           onClick={() => {
@@ -136,11 +135,10 @@ export function PanicSettings({onClose}: {onClose: () => void}) {
                       {hint}
                     </Text>
                   )}
-                  {error && <Banner status="error" title="Kısayol ayarlanamadı" description={error} collapsible={false} />}
+                  {error && <Banner status="error" title={tx('Kısayol ayarlanamadı')} description={error} collapsible={false} />}
 
                   <Text type="supporting" color="secondary">
-                    İpucu: tek elle hızlıca basabileceğin, başka programların kullanmadığı bir tuş seç. F1–F12 tek başına
-                    olabilir; harf ve rakamlar Ctrl ya da Alt ile birlikte olmalı.
+                    {tx('İpucu: tek elle hızlıca basabileceğin, başka programların kullanmadığı bir tuş seç. F1–F12 tek başına olabilir; harf ve rakamlar Ctrl ya da Alt ile birlikte olmalı.')}
                   </Text>
                 </>
               )}
@@ -152,13 +150,13 @@ export function PanicSettings({onClose}: {onClose: () => void}) {
             <HStack gap={2} hAlign="end">
               {isAvailable && shortcut !== DEFAULT_PANIC_SHORTCUT && (
                 <Button
-                  label={`Varsayılana dön (${DEFAULT_PANIC_SHORTCUT})`}
+                  label={tx('Varsayılana dön ({0})', DEFAULT_PANIC_SHORTCUT)}
                   variant="ghost"
                   isDisabled={isSaving}
-                  onClick={() => void apply(DEFAULT_PANIC_SHORTCUT, `Panik tuşu artık ${DEFAULT_PANIC_SHORTCUT}`)}
+                  onClick={() => void apply(DEFAULT_PANIC_SHORTCUT, tx('Panik tuşu artık {0}', DEFAULT_PANIC_SHORTCUT))}
                 />
               )}
-              <Button label="Tamam" variant="primary" onClick={onClose} />
+              <Button label={tx('Tamam')} variant="primary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

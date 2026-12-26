@@ -10,6 +10,7 @@ import {importWatchedEpisodes, markWatched} from './history';
 import {WATCH_LATER_ID, addToList} from './lists';
 import {scopedKey} from './profiles';
 import {titleKey} from './titleKey';
+import {tx} from './tx';
 
 const TRAKT_API = 'https://api.trakt.tv';
 const CLIENT_ID_KEY = 'ozgurceizle.trakt.clientId.v1';
@@ -188,14 +189,14 @@ function traktHeaders(clientId: string, accessToken?: string): Record<string, st
 /** OAuth Device Code ister: kullanıcı kodu ve doğrulama adresini döner. */
 export async function requestDeviceCode(clientId = getTraktClientId()): Promise<TraktDeviceCode> {
   const cid = clientId.trim();
-  if (!cid) throw new Error('Önce Trakt Client ID gir.');
+  if (!cid) throw new Error(tx('Önce Trakt Client ID gir.'));
   const res = await fetch(`${TRAKT_API}/oauth/device/code`, {
     method: 'POST',
     headers: traktHeaders(cid),
     body: JSON.stringify({client_id: cid}),
   });
   if (!res.ok) {
-    throw new Error(`Trakt cihaz kodu alınamadı (HTTP ${res.status}). Client ID değerini kontrol et.`);
+    throw new Error(tx('Trakt cihaz kodu alınamadı (HTTP {0}). Client ID değerini kontrol et.', res.status));
   }
   const data = (await res.json()) as {
     device_code: string;
@@ -257,7 +258,7 @@ function refreshToken(token: TraktToken): Promise<TraktToken | null> {
       disconnectTrakt();
       return null;
     }
-    if (!res.ok) throw new Error(`Trakt oturumu yenilenemedi (HTTP ${res.status}).`);
+    if (!res.ok) throw new Error(tx('Trakt oturumu yenilenemedi (HTTP {0}).', res.status));
     const next = tokenFrom((await res.json()) as TokenResponse);
     saveToken(next);
     emit();
@@ -301,7 +302,7 @@ export async function pollDeviceToken(
   clientSecret = getTraktClientSecret(),
 ): Promise<TraktPollResult> {
   const cid = clientId.trim();
-  if (!cid) return {status: 'error', message: 'Trakt Client ID eksik.'};
+  if (!cid) return {status: 'error', message: tx('Trakt Client ID eksik.')};
   const body: Record<string, string> = {
     code: deviceCode,
     client_id: cid,
@@ -325,9 +326,9 @@ export async function pollDeviceToken(
   if (res.status === 410) return {status: 'expired'};
   if (res.status === 418) return {status: 'denied'};
   if (res.status === 404 || res.status === 409) {
-    return {status: 'error', message: 'Cihaz kodu geçersiz ya da daha önce kullanılmış.'};
+    return {status: 'error', message: tx('Cihaz kodu geçersiz ya da daha önce kullanılmış.')};
   }
-  return {status: 'error', message: `Trakt doğrulama hatası (HTTP ${res.status}).`};
+  return {status: 'error', message: tx('Trakt doğrulama hatası (HTTP {0}).', res.status)};
 }
 
 /* ───────────────────────── İçe aktarma ───────────────────────── */
@@ -402,10 +403,10 @@ const TRAKT_TIMEOUT_MS = 20000;
 async function traktGet<T>(path: string): Promise<T> {
   const res = await traktFetch(path);
   if (!res || res.status === 401) {
-    throw new Error('Trakt oturumu geçersiz veya süresi dolmuş. Yeniden bağlan.');
+    throw new Error(tx('Trakt oturumu geçersiz veya süresi dolmuş. Yeniden bağlan.'));
   }
   if (!res.ok) {
-    throw new Error(`Trakt verisi alınamadı (${path}, HTTP ${res.status}).`);
+    throw new Error(tx('Trakt verisi alınamadı ({0}, HTTP {1}).', path, res.status));
   }
   return (await res.json()) as T;
 }
@@ -437,7 +438,7 @@ async function importShow(item: MediaItem, row: TraktWatchedShow): Promise<void>
 
 /** Trakt izlenen film/dizi geçmişi ile izleme listesini yerel geçmiş ve listelere aktarır. */
 export async function importTraktLibrary(catalog: MediaItem[]): Promise<TraktImportResult> {
-  if (!isTraktConnected()) throw new Error('Trakt bağlı değil.');
+  if (!isTraktConnected()) throw new Error(tx('Trakt bağlı değil.'));
 
   const [watchedMovies, watchedShows, watchlistMovies, watchlistShows] = await Promise.all([
     traktGet<TraktWatchedMovie[]>('/sync/watched/movies'),

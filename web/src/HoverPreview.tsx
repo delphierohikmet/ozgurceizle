@@ -13,6 +13,7 @@ import {useMetaGenres} from './meta';
 import {useTmdbDetails} from './tmdbData';
 import {useTrailer} from './useTrailer';
 import {isTv} from './tv';
+import {tx} from './tx';
 import styles from './preview.module.css';
 
 /**
@@ -165,7 +166,7 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
   const meta = [
     item.rating ? `IMDb ${item.rating}` : null,
     item.year,
-    item.mediaType === 'series' ? 'Dizi' : 'Film',
+    item.mediaType === 'series' ? tx('Dizi') : tx('Film'),
   ].filter(Boolean);
 
   return (
@@ -177,7 +178,7 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
       onMouseLeave={onClose}
       role="dialog"
       aria-label={item.title}>
-      <button type="button" className={styles.media} onClick={run(() => onOpen(item))} aria-label={`${item.title}: daha fazla bilgi`}>
+      <button type="button" className={styles.media} onClick={run(() => onOpen(item))} aria-label={tx('{0}: daha fazla bilgi', item.title)}>
         {trailer && showTrailer ? (
           <iframe
             className={styles.trailer}
@@ -217,15 +218,15 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
       </button>
       <VStack gap={3} padding={4}>
         <HStack gap={2} vAlign="center" className={styles.actions}>
-          <IconButton label="Oynat" variant="primary" icon={<Play weight="fill" />} onClick={run(() => onPlay(item))} />
+          <IconButton label={tx('Oynat')} variant="primary" icon={<Play weight="fill" />} onClick={run(() => onPlay(item))} />
           <IconButton
-            label={inList ? 'Listemden çıkar' : 'Listeme ekle'}
+            label={inList ? tx('Listemden çıkar') : tx('Listeme ekle')}
             variant="secondary"
             icon={inList ? <Check /> : <Plus />}
             onClick={() => toggleInList(WATCH_LATER_ID, item)}
           />
           <IconButton
-            label={taste === 'like' ? 'Beğenmekten vazgeç' : 'Beğendim'}
+            label={taste === 'like' ? tx('Beğenmekten vazgeç') : tx('Beğendim')}
             variant="secondary"
             icon={<ThumbsUp weight={taste === 'like' ? 'fill' : 'regular'} />}
             onClick={() => setTaste(item, taste === 'like' ? null : 'like')}
@@ -233,13 +234,13 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
           <StackItem size="fill" />
           {trailer && showTrailer && (
             <IconButton
-              label={preview.muted ? 'Fragman sesini aç' : 'Fragman sesini kapat'}
+              label={preview.muted ? tx('Fragman sesini aç') : tx('Fragman sesini kapat')}
               variant="secondary"
               icon={preview.muted ? <SpeakerSlash /> : <SpeakerHigh />}
               onClick={() => preview.sound(preview.muted)}
             />
           )}
-          <IconButton label="Daha fazla bilgi" variant="secondary" icon={<CaretDown />} onClick={run(() => onOpen(item))} />
+          <IconButton label={tx('Daha fazla bilgi')} variant="secondary" icon={<CaretDown />} onClick={run(() => onOpen(item))} />
         </HStack>
         <HStack gap={2} vAlign="center" wrap="wrap">
           {meta.map((part, i) => (

@@ -10,6 +10,7 @@ import {readStorage, writeStorage} from './player/playerUtils';
 import {scopedKey} from './profiles';
 import {proxySession, toSession} from './proxyUrl';
 import {titleKey} from './titleKey';
+import {tx} from './tx';
 
 const STORAGE_KEY = 'ozgurceizle.history.v1';
 const MAX_ENTRIES = 80;
@@ -331,10 +332,10 @@ export function useContinueWatching(catalog: MediaItem[]): HistoryEntry[] {
 export function remainingLabel(progress: Progress): string | null {
   if (progress.duration <= 0) return null;
   const minutes = Math.max(1, Math.round((progress.duration - progress.position) / 60));
-  if (minutes < 60) return `${minutes} dk kaldı`;
+  if (minutes < 60) return tx('{0} dk kaldı', minutes);
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest > 0 ? `${hours} sa ${rest} dk kaldı` : `${hours} sa kaldı`;
+  return rest > 0 ? tx('{0} sa {1} dk kaldı', hours, rest) : tx('{0} sa kaldı', hours);
 }
 
 export function progressRatio(progress: Progress): number {

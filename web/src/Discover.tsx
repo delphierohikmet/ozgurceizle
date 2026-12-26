@@ -23,13 +23,13 @@ import {useSettings} from './settings';
 import {useNewEpisodeSeries} from './follow';
 import {useForYou} from './tastes';
 import {YOUTUBE_PROVIDER} from './youtube';
+import {tx} from './tx';
 
 const RAIL_SIZE = 16;
 
 export interface Rail {
   id: string;
   title: string;
-  subtitle: string;
   items: MediaItem[];
   /** Sidebar section the "Tümü" button jumps to. */
   target?: RailTarget;
@@ -49,13 +49,12 @@ export function useNewEpisodesRail(catalog: MediaItem[]): Rail | null {
     if (series.length === 0) return null;
     const captions: Record<string, string> = {};
     for (const s of series) {
-      const last = s.latest ? ` • son: ${s.latest.season}x${String(s.latest.episode).padStart(2, '0')}` : '';
-      captions[s.item.url] = `${s.count} yeni bölüm${last}`;
+      const last = s.latest ? tx(' • son: {0}x{1}', s.latest.season, String(s.latest.episode).padStart(2, '0')) : '';
+      captions[s.item.url] = tx('{0} yeni bölüm{1}', s.count, last);
     }
     return {
       id: 'new-episodes',
-      title: 'Yeni bölümler',
-      subtitle: 'İzlediğin dizilere yeni bölüm geldi',
+      title: tx('Yeni bölümler'),
       items: series.map(s => s.item),
       captions,
     };
@@ -73,8 +72,7 @@ export function useGenreRails(catalog: MediaItem[]): Rail[] {
         .slice(0, 10)
         .map(g => ({
           id: `genre-${g.genre}`,
-          title: g.genre,
-          subtitle: `${g.items.length} içerik`,
+          title: tx(g.genre),
           items: seededShuffle(g.items, todaySeed()).slice(0, RAIL_SIZE),
         })),
     [groups],
@@ -95,17 +93,16 @@ export function useContinueRail(catalog: MediaItem[]): Rail | null {
       const left = progress && !progress.finished ? remainingLabel(progress) : null;
       const episode = next ? `${next.episode.season}x${String(next.episode.episode).padStart(2, '0')}` : null;
       captions[entry.item.url] =
-        next && !left ? `Sıradaki: ${episode}` : [episode, left].filter(Boolean).join(' • ') || 'Devam et';
+        next && !left ? tx('Sıradaki: {0}', episode) : [episode, left].filter(Boolean).join(' • ') || tx('Devam et');
     }
     return {
       id: 'continue',
-      title: 'Kaldığın yerden devam et',
-      subtitle: `${entries.length} yarım kalan içerik`,
+      title: tx('Kaldığın yerden devam et'),
       items: entries.slice(0, RAIL_SIZE).map(e => e.item),
       captions,
       episodes,
       onRemove: (item: MediaItem) => forgetEntry(historyKey(item)),
-      removeLabel: 'Listeden kaldır',
+      removeLabel: tx('Listeden kaldır'),
     };
   }, [entries]);
 }
@@ -199,45 +196,39 @@ export function buildRails(items: MediaItem[]): Rail[] {
     const list: Rail[] = [
       {
         id: 'popular',
-        title: 'Popüler içerikler',
-        subtitle: 'En çok izlenen ve öne çıkan film ve diziler',
+        title: tx('Popüler içerikler'),
         items: popularSorted.slice(0, RAIL_SIZE),
       },
       {
         id: 'pick',
-        title: 'Robotun bugünkü seçimi',
-        subtitle: 'Her gün yenilenen karışık seçki',
+        title: tx('Robotun bugünkü seçimi'),
         items: seededShuffle(mainCatalog, todaySeed()).slice(0, RAIL_SIZE),
       },
       {
         id: 'new',
-        title: 'Yeni çıkanlar',
-        subtitle: `${currentYear - 1}–${currentYear} yapımları`,
+        title: tx('Yeni çıkanlar'),
         items: mainCatalog.filter(i => yearOf(i) >= currentYear - 1).slice(0, RAIL_SIZE),
       },
       {
         id: 'top',
-        title: 'Yüksek puanlılar',
-        subtitle: 'IMDb puanı 7 ve üzeri',
+        title: tx('Yüksek puanlılar'),
         items: mainCatalog.filter(i => ratingOf(i) >= 7).sort((a, b) => ratingOf(b) - ratingOf(a)).slice(0, RAIL_SIZE),
       },
       {
         id: 'multi',
-        title: 'Dublaj ve altyazı seçenekli',
-        subtitle: 'Birden çok kaynakta bulunanlar',
+        title: tx('Dublaj ve altyazı seçenekli'),
         items: items
           .filter(i => i.alternateMatches.length > 0)
           .sort((a, b) => b.alternateMatches.length - a.alternateMatches.length)
           .slice(0, RAIL_SIZE),
       },
-      {id: 'series', title: 'Popüler diziler', subtitle: `${series.length} dizi`, items: series.slice(0, RAIL_SIZE), target: 'series'},
-      {id: 'movies', title: 'Popüler filmler', subtitle: `${movies.length} film`, items: movies.slice(0, RAIL_SIZE), target: 'movie'},
-      {id: 'anime', title: 'Anime', subtitle: 'Türkçe altyazılı anime', items: anime.slice(0, RAIL_SIZE), target: 'anime'},
+      {id: 'series', title: tx('Popüler diziler'), items: series.slice(0, RAIL_SIZE), target: 'series'},
+      {id: 'movies', title: tx('Popüler filmler'), items: movies.slice(0, RAIL_SIZE), target: 'movie'},
+      {id: 'anime', title: 'Anime', items: anime.slice(0, RAIL_SIZE), target: 'anime'},
       // Hazır listeler: puan, ödül, yıl ve (sitelerin sayfalarından okunan) süreye göre.
       {
         id: 'masterpieces',
-        title: 'Ödüllü & Başyapıtlar',
-        subtitle: 'IMDb 8+ ve ödüllü seçkiler, en yüksekten',
+        title: tx('Ödüllü & Başyapıtlar'),
         items: items
           .filter(isAwardedOrMasterpiece)
           .sort((a, b) => ratingOf(b) - ratingOf(a))
@@ -245,8 +236,7 @@ export function buildRails(items: MediaItem[]): Rail[] {
       },
       {
         id: 'classics',
-        title: 'Klasikler',
-        subtitle: '1990 öncesinin sevilen yapımları',
+        title: tx('Klasikler'),
         items: items
           .filter(i => yearOf(i) > 0 && yearOf(i) < 1990 && ratingOf(i) >= 7)
           .sort((a, b) => ratingOf(b) - ratingOf(a))
@@ -254,8 +244,7 @@ export function buildRails(items: MediaItem[]): Rail[] {
       },
       {
         id: 'local',
-        title: 'Türk sineması ve dizileri',
-        subtitle: 'Yerli yapımlar, puanı en yüksekten',
+        title: tx('Türk sineması ve dizileri'),
         items: items
           .filter(i => isLocal(i) && ratingOf(i) >= 6)
           .sort((a, b) => ratingOf(b) - ratingOf(a))
@@ -263,8 +252,7 @@ export function buildRails(items: MediaItem[]): Rail[] {
       },
       {
         id: 'short',
-        title: 'Kısa filmler',
-        subtitle: '90 dakikanın altında',
+        title: tx('Kısa filmler'),
         items: movies
           .filter(i => {
             const minutes = metaOf(i)?.durationMin ?? null;
@@ -300,10 +288,9 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
         .map(l => ({
           id: `list-${l.id}`,
           title: l.name,
-          subtitle: `Listen • ${l.entries.length} içerik`,
           items: listItems(l, items).slice(0, RAIL_SIZE),
           onRemove: (item: MediaItem) => removeFromList(l.id, item),
-          removeLabel: 'Listeden çıkar',
+          removeLabel: tx('Listeden çıkar'),
         })),
     [lists, items],
   );
@@ -314,11 +301,10 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
       finished.length > 0
         ? {
             id: 'watched',
-            title: 'İzlediklerin',
-            subtitle: `Son izlenen ${finished.length} içerik`,
+            title: tx('İzlediklerin'),
             items: finished.map(e => e.item),
             onRemove: (item: MediaItem) => forgetEntry(historyKey(item)),
-            removeLabel: 'Geçmişten sil',
+            removeLabel: tx('Geçmişten sil'),
           }
         : null,
     [finished],
@@ -340,7 +326,7 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
   const forYouRail = useMemo<Rail | null>(
     () =>
       forYou.length >= 4
-        ? {id: 'for-you', title: 'Sana özel', subtitle: 'İzlediklerine ve beğendiklerine göre', items: forYou}
+        ? {id: 'for-you', title: tx('Sana özel'), items: forYou}
         : null,
     [forYou],
   );
@@ -388,7 +374,7 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
   useBillboardShell(featured.length > 0 && !isLoading && items.length > 0);
 
   if (isLoading && items.length === 0) {
-    return <Center minHeight="60dvh"><Spinner size="xl" aria-label="İçerikler yükleniyor" /></Center>;
+    return <Center minHeight="60dvh"><Spinner size="xl" aria-label={tx('İçerikler yükleniyor')} /></Center>;
   }
   if (items.length === 0) {
     return <MediaGrid items={items} isLoading={isLoading} busyUrl={busyUrl} query="" onOpen={onOpen} onRetry={onRetry} />;
@@ -398,10 +384,10 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
     <section className={`${cardStyles.rail} ${cardStyles.top10Rail}`}>
       <VStack gap={3}>
         <HStack gap={3} vAlign="center" className={featured.length && top10After < 0 ? cardStyles.overHeroTitle : undefined}>
-          <StackItem size="fill"><Heading level={2}>Bugünün popülerleri</Heading></StackItem>
-          <Button label="Tümünü gör" variant="ghost" size="sm" onClick={() => onShowAll('all')} />
+          <StackItem size="fill"><Heading level={2}>{tx('Bugünün popülerleri')}</Heading></StackItem>
+          <Button label={tx('Tümünü gör')} variant="ghost" size="sm" onClick={() => onShowAll('all')} />
         </HStack>
-        <Rail gap={3} label="Bugünün popülerleri">
+        <Rail gap={3} label={tx('Bugünün popülerleri')}>
           {top10.map((item, i) => (
             <Top10Card key={item.url} item={item} rank={i + 1} width={Math.round(CARD_WIDTH * .84)} onOpen={onOpen} />
           ))}
@@ -428,14 +414,14 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
             </StackItem>
             {rail.onRemove && (
               <Button
-                label={editing === rail.id ? 'Bitti' : 'Düzenle'}
+                label={editing === rail.id ? tx('Bitti') : tx('Düzenle')}
                 variant={editing === rail.id ? 'primary' : 'ghost'}
                 size="sm"
                 onClick={() => setEditing(editing === rail.id ? null : rail.id)}
               />
             )}
             {rail.target && (
-              <Button label="Tümünü gör" variant="ghost" size="sm" onClick={() => onShowAll(rail.target as RailTarget)} />
+              <Button label={tx('Tümünü gör')} variant="ghost" size="sm" onClick={() => onShowAll(rail.target as RailTarget)} />
             )}
           </HStack>
           <Rail gap={3} label={rail.title}>
@@ -451,7 +437,7 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
                     episode={rail.episodes?.[item.url]}
                   />
                   <Button
-                    label={rail.removeLabel ?? 'Kaldır'}
+                    label={rail.removeLabel ?? tx('Kaldır')}
                     variant="secondary"
                     size="sm"
                     onClick={() => rail.onRemove?.(item)}

@@ -9,6 +9,7 @@
 import {useEffect, useState} from 'react';
 
 import type {AvatarStyle} from './profiles';
+import {tx} from './tx';
 
 const CACHE_KEY = 'ozgurceizle.avatarCache.v1';
 /** Saklanan resim sayısı; profil düzenleme ekranındaki öneriler de buraya düşer. */
@@ -81,12 +82,12 @@ export function useAvatarUri(style: AvatarStyle, seed: string): string {
 }
 
 export const AVATAR_STYLES: Array<{style: AvatarStyle; label: string}> = [
-  {style: 'adventurer', label: 'Maceracı'},
-  {style: 'bigSmile', label: 'Gülen yüz'},
-  {style: 'lorelei', label: 'Çizim'},
+  {style: 'adventurer', label: tx('Maceracı')},
+  {style: 'bigSmile', label: tx('Gülen yüz')},
+  {style: 'lorelei', label: tx('Çizim')},
   {style: 'funEmoji', label: 'Emoji'},
   {style: 'bottts', label: 'Robot'},
-  {style: 'thumbs', label: 'Başparmak'},
+  {style: 'thumbs', label: tx('Başparmak')},
 ];
 
 /** Seçim ekranı için karışık avatar önerileri. */

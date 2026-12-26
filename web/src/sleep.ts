@@ -4,6 +4,7 @@
  * burada, modül düzeyinde tutulur.
  */
 import {useSyncExternalStore} from 'react';
+import {tx} from './tx';
 
 export type SleepTimer = {mode: 'off'} | {mode: 'time'; until: number; minutes: number} | {mode: 'end'};
 
@@ -36,7 +37,7 @@ export const SLEEP_MINUTES = [15, 30, 45, 60, 90];
 /** "23 dk kaldı" for the header; null when off. */
 export function sleepLabel(t: SleepTimer, now = Date.now()): string | null {
   if (t.mode === 'off') return null;
-  if (t.mode === 'end') return 'Uyku: bitince durur';
+  if (t.mode === 'end') return tx('Uyku: bitince durur');
   const left = Math.max(0, Math.ceil((t.until - now) / 60_000));
-  return `Uyku: ${left} dk`;
+  return tx('Uyku: {0} dk', left);
 }

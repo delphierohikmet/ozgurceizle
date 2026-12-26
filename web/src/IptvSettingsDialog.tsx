@@ -27,6 +27,7 @@ import {
 } from './iptvStore';
 import type {IptvListConfig} from './iptvStore';
 import {PUBLIC_SOURCE, dropSource, reloadSource, useEpgErrors, useLiveState} from './liveChannels';
+import {tx, uiLocale} from './tx';
 
 type Mode = 'url' | 'text' | 'xtream';
 
@@ -63,17 +64,17 @@ function toDraft(list: IptvListConfig): Draft {
 }
 
 function draftError(d: Draft): string | null {
-  if (d.mode === 'url' && !/^https?:\/\/\S+$/i.test(d.url.trim())) return 'Adres http:// ya da https:// ile başlamalı.';
-  if (d.mode === 'text' && !d.text.includes('#EXTINF')) return 'Yapıştırdığın metin bir M3U listesi gibi görünmüyor.';
-  if (d.mode === 'text' && d.text.length > MAX_TEXT) return 'Liste çok uzun; adresiyle eklemeyi dene.';
-  if (d.mode === 'xtream' && (!d.server.trim() || !d.username.trim() || !d.password)) return 'Sunucu, kullanıcı adı ve şifre gerekli.';
-  if (d.epgUrl.trim() && !/^https?:\/\/\S+$/i.test(d.epgUrl.trim())) return 'Rehber adresi http:// ya da https:// ile başlamalı.';
+  if (d.mode === 'url' && !/^https?:\/\/\S+$/i.test(d.url.trim())) return tx('Adres http:// ya da https:// ile başlamalı.');
+  if (d.mode === 'text' && !d.text.includes('#EXTINF')) return tx('Yapıştırdığın metin bir M3U listesi gibi görünmüyor.');
+  if (d.mode === 'text' && d.text.length > MAX_TEXT) return tx('Liste çok uzun; adresiyle eklemeyi dene.');
+  if (d.mode === 'xtream' && (!d.server.trim() || !d.username.trim() || !d.password)) return tx('Sunucu, kullanıcı adı ve şifre gerekli.');
+  if (d.epgUrl.trim() && !/^https?:\/\/\S+$/i.test(d.epgUrl.trim())) return tx('Rehber adresi http:// ya da https:// ile başlamalı.');
   return null;
 }
 
 function fromDraft(d: Draft): IptvListConfig {
   const id = d.id ?? newListId();
-  const fallbackName = d.mode === 'xtream' ? d.server.replace(/^https?:\/\//i, '') : 'Listem';
+  const fallbackName = d.mode === 'xtream' ? d.server.replace(/^https?:\/\//i, '') : tx('Listem');
   const name = d.name.trim() || fallbackName;
   return d.mode === 'xtream'
     ? {id, name, kind: 'xtream', server: d.server.trim(), username: d.username.trim(), password: d.password, epgUrl: d.epgUrl.trim()}
@@ -88,7 +89,7 @@ function fromDraft(d: Draft): IptvListConfig {
 }
 
 function dateLabel(unix: number): string {
-  return new Date(unix * 1000).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'});
+  return new Date(unix * 1000).toLocaleDateString(uiLocale(), {day: 'numeric', month: 'long', year: 'numeric'});
 }
 
 function ListEditor({initial, onDone}: {initial: Draft; onDone: () => void}) {
@@ -109,26 +110,26 @@ function ListEditor({initial, onDone}: {initial: Draft; onDone: () => void}) {
   return (
     <Card padding={4}>
       <VStack gap={4}>
-        <Heading level={3}>{d.id ? 'Listeyi düzenle' : 'Liste ekle'}</Heading>
-        <SegmentedControl label="Liste türü" value={d.mode} onChange={v => patch({mode: v as Mode})} layout="fill">
-          <SegmentedControlItem value="url" label="M3U adresi" />
-          <SegmentedControlItem value="text" label="M3U metni" />
+        <Heading level={3}>{d.id ? tx('Listeyi düzenle') : tx('Liste ekle')}</Heading>
+        <SegmentedControl label={tx('Liste türü')} value={d.mode} onChange={v => patch({mode: v as Mode})} layout="fill">
+          <SegmentedControlItem value="url" label={tx('M3U adresi')} />
+          <SegmentedControlItem value="text" label={tx('M3U metni')} />
           <SegmentedControlItem value="xtream" label="Xtream Codes" />
         </SegmentedControl>
-        <TextInput label="Ad" isOptional placeholder="Örn. Evdeki abonelik" value={d.name} onChange={v => patch({name: v})} />
+        <TextInput label={tx('Ad')} isOptional placeholder={tx('Örn. Evdeki abonelik')} value={d.name} onChange={v => patch({name: v})} />
         {d.mode === 'url' && (
           <TextInput
-            label="Liste adresi"
+            label={tx('Liste adresi')}
             type="url"
-            placeholder="https://…/liste.m3u"
+            placeholder={tx('https://…/liste.m3u')}
             value={d.url}
             onChange={v => patch({url: v})}
           />
         )}
         {d.mode === 'text' && (
           <TextArea
-            label="Liste metni"
-            description="#EXTM3U ile başlayan listeyi buraya yapıştır."
+            label={tx('Liste metni')}
+            description={tx('#EXTM3U ile başlayan listeyi buraya yapıştır.')}
             rows={6}
             hasSpellCheck={false}
             value={d.text}
@@ -138,36 +139,36 @@ function ListEditor({initial, onDone}: {initial: Draft; onDone: () => void}) {
         {d.mode === 'xtream' && (
           <VStack gap={3}>
             <TextInput
-              label="Sunucu"
+              label={tx('Sunucu')}
               type="url"
               placeholder="http://sunucu.adresi:8080"
               value={d.server}
               onChange={v => patch({server: v})}
             />
-            <TextInput label="Kullanıcı adı" value={d.username} onChange={v => patch({username: v})} />
-            <TextInput label="Şifre" type="password" value={d.password} onChange={v => patch({password: v})} />
+            <TextInput label={tx('Kullanıcı adı')} value={d.username} onChange={v => patch({username: v})} />
+            <TextInput label={tx('Şifre')} type="password" value={d.password} onChange={v => patch({password: v})} />
             <Text type="supporting" color="secondary">
-              Bilgilerin yalnızca bu cihazda saklanır ve yalnızca kendi sunucuna gönderilir.
+              {tx('Bilgilerin yalnızca bu cihazda saklanır ve yalnızca kendi sunucuna gönderilir.')}
             </Text>
           </VStack>
         )}
         <TextInput
-          label="Yayın rehberi adresi"
+          label={tx('Yayın rehberi adresi')}
           isOptional
           description={
             d.mode === 'xtream'
-              ? 'Boş bırakırsan sunucunun kendi rehberi kullanılır.'
-              : 'XMLTV (.xml ya da .xml.gz). Boş bırakırsan listedeki url-tvg kullanılır.'
+              ? tx('Boş bırakırsan sunucunun kendi rehberi kullanılır.')
+              : tx('XMLTV (.xml ya da .xml.gz). Boş bırakırsan listedeki url-tvg kullanılır.')
           }
           type="url"
-          placeholder="https://…/rehber.xml.gz"
+          placeholder={tx('https://…/rehber.xml.gz')}
           value={d.epgUrl}
           onChange={v => patch({epgUrl: v})}
         />
         {hasTried && error && <Banner status="error" title={error} collapsible={false} />}
         <HStack gap={2} hAlign="end">
-          <Button label="Vazgeç" variant="ghost" onClick={onDone} />
-          <Button label={d.id ? 'Kaydet' : 'Ekle'} variant="primary" onClick={submit} />
+          <Button label={tx('Vazgeç')} variant="ghost" onClick={onDone} />
+          <Button label={d.id ? tx('Kaydet') : tx('Ekle')} variant="primary" onClick={submit} />
         </HStack>
       </VStack>
     </Card>
@@ -183,28 +184,28 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
   const [publicEpg, setPublicEpg] = useState(config.publicEpgUrl);
 
   const status = (id: string): string => {
-    if (live.loading.includes(id)) return 'Yükleniyor…';
-    if (live.errors[id]) return `Açılmadı: ${live.errors[id]}`;
+    if (live.loading.includes(id)) return tx('Yükleniyor…');
+    if (live.errors[id]) return tx('Açılmadı: {0}', live.errors[id]);
     const part = live.parts[id];
     if (!part) return '';
-    const bits = [`${part.channels.length} kanal`];
-    if (part.account?.expiresAt) bits.push(`bitiş ${dateLabel(part.account.expiresAt)}`);
-    if (part.account?.maxConnections) bits.push(`aynı anda ${part.account.maxConnections} ekran`);
-    if (part.epgUrl && epgErrors[part.epgUrl]) bits.push('rehber açılmadı');
-    else if (part.epgUrl) bits.push('rehber var');
+    const bits = [tx('{0} kanal', part.channels.length)];
+    if (part.account?.expiresAt) bits.push(tx('bitiş {0}', dateLabel(part.account.expiresAt)));
+    if (part.account?.maxConnections) bits.push(tx('aynı anda {0} ekran', part.account.maxConnections));
+    if (part.epgUrl && epgErrors[part.epgUrl]) bits.push(tx('rehber açılmadı'));
+    else if (part.epgUrl) bits.push(tx('rehber var'));
     return bits.join(' • ');
   };
 
   const describe = (l: IptvListConfig): string =>
-    l.kind === 'xtream' ? `Xtream • ${l.server.replace(/^https?:\/\//i, '')}` : l.url ? l.url : 'Yapıştırılan liste';
+    l.kind === 'xtream' ? `Xtream • ${l.server.replace(/^https?:\/\//i, '')}` : l.url ? l.url : tx('Yapıştırılan liste');
 
   return (
     <Dialog isOpen purpose="form" onOpenChange={open => !open && onClose()} width={640} maxHeight="88dvh">
       <Layout
         header={
           <DialogHeader
-            title="IPTV listeleri"
-            subtitle="Kendi aboneliğinin listesini ekle; uygulama kanal dağıtmaz."
+            title={tx('IPTV listeleri')}
+            subtitle={tx('Kendi aboneliğinin listesini ekle; uygulama kanal dağıtmaz.')}
             onOpenChange={open => !open && onClose()}
           />
         }
@@ -212,7 +213,7 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
           <LayoutContent>
             <VStack gap={6}>
               <VStack gap={3}>
-                <Heading level={3}>Listelerin</Heading>
+                <Heading level={3}>{tx('Listelerin')}</Heading>
                 {config.lists.length > 0 && (
                   <List hasDividers density="compact">
                     {config.lists.map(l => (
@@ -241,16 +242,16 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
                         endContent={
                           <HStack gap={1}>
                             <IconButton
-                              label={`"${l.name}" listesini düzenle`}
-                              tooltip="Düzenle"
+                              label={tx('"{0}" listesini düzenle', l.name)}
+                              tooltip={tx('Düzenle')}
                               variant="ghost"
                               size="sm"
                               icon={<Icon icon={PencilSimple} />}
                               onClick={() => setEditing(toDraft(l))}
                             />
                             <IconButton
-                              label={`"${l.name}" listesini sil`}
-                              tooltip="Sil"
+                              label={tx('"{0}" listesini sil', l.name)}
+                              tooltip={tx('Sil')}
                               variant="ghost"
                               size="sm"
                               icon={<Icon icon={Trash} />}
@@ -269,16 +270,16 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
                   <ListEditor key={editing.id ?? 'new'} initial={editing} onDone={() => setEditing(null)} />
                 ) : (
                   <HStack>
-                    <Button label="Liste ekle" variant="secondary" onClick={() => setEditing(EMPTY)} />
+                    <Button label={tx('Liste ekle')} variant="secondary" onClick={() => setEditing(EMPTY)} />
                   </HStack>
                 )}
               </VStack>
 
               <VStack gap={3}>
-                <Heading level={3}>Herkese açık kanallar</Heading>
+                <Heading level={3}>{tx('Herkese açık kanallar')}</Heading>
                 <Switch
-                  label="iptv-org listesini göster"
-                  description="Şifresiz yayın yapan Türkçe kanallar; açılabilenler denetlenir."
+                  label={tx('iptv-org listesini göster')}
+                  description={tx('Şifresiz yayın yapan Türkçe kanallar; açılabilenler denetlenir.')}
                   value={config.showPublic}
                   onChange={on => {
                     setShowPublic(on);
@@ -290,17 +291,17 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
                   <HStack gap={2} vAlign="end">
                     <StackItem size="fill">
                       <TextInput
-                        label="Yayın rehberi adresi"
+                        label={tx('Yayın rehberi adresi')}
                         isOptional
                         type="url"
-                        placeholder="https://…/rehber.xml.gz"
+                        placeholder={tx('https://…/rehber.xml.gz')}
                         value={publicEpg}
                         onChange={setPublicEpg}
                         width="100%"
                       />
                     </StackItem>
                     <Button
-                      label="Kaydet"
+                      label={tx('Kaydet')}
                       variant="secondary"
                       isDisabled={publicEpg.trim() === config.publicEpgUrl}
                       onClick={() => {
@@ -314,14 +315,14 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
 
               {config.hiddenGroups.length > 0 && (
                 <VStack gap={3}>
-                  <Heading level={3}>Gizlenen gruplar</Heading>
+                  <Heading level={3}>{tx('Gizlenen gruplar')}</Heading>
                   <List hasDividers density="compact">
                     {config.hiddenGroups.map(g => (
                       <ListItem
                         key={g}
                         label={g}
                         startContent={<Icon icon={Broadcast} />}
-                        endContent={<Button label="Göster" variant="ghost" size="sm" onClick={() => setGroupHidden(g, false)} />}
+                        endContent={<Button label={tx('Göster')} variant="ghost" size="sm" onClick={() => setGroupHidden(g, false)} />}
                       />
                     ))}
                   </List>
@@ -333,7 +334,7 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Tamam" variant="primary" onClick={onClose} />
+              <Button label={tx('Tamam')} variant="primary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

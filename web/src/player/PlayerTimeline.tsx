@@ -3,6 +3,7 @@ import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { ARROW_SEEK_STEP, SEEK_STEP, clamp, finiteOr, formatTime, spokenTime } from './playerUtils.ts';
 import { useThumbnail } from './thumbnails.ts';
 import type { ThumbnailSource } from './thumbnails.ts';
+import {tx} from '../tx';
 import styles from './player.module.css';
 
 /** Çizgi üstünde renkli işaret: giriş / son jenerik aralığı, kalınan yer. */
@@ -38,7 +39,7 @@ export interface PlayerTimelineProps {
  * bırakınca sarar. Klavye: ←/→ 5 sn, Shift ile 10 sn, Home/End.
  */
 function PlayerTimeline({
-  currentTime, duration, buffered = 0, onSeek, onScrub, isDisabled = false, label = 'Oynatma konumu', marks, thumbnailSource,
+  currentTime, duration, buffered = 0, onSeek, onScrub, isDisabled = false, label = tx('Oynatma konumu'), marks, thumbnailSource,
 }: PlayerTimelineProps) {
   const ref = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ id: number; time: number } | null>(null);

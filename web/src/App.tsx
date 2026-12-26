@@ -123,6 +123,7 @@ import {qualityLabel, useMaxVideoHeight} from './quality';
 import {hasNativePlayer} from './nativePlayer';
 import {initPanicShortcut, usePanicShortcut} from './panic';
 import {FAVORITES_ID, WATCH_LATER_ID, addToList, createList, deleteList, isBuiltInList, listItems, removeFromList, renameList, useLists} from './lists';
+import {tx, uiLocale} from './tx';
 
 type BrowseSection = 'discover' | 'all' | 'movie' | 'series' | 'anime' | 'docs' | 'live' | 'iptv';
 /** A browse section, or one of the user's lists (`list:<id>`). */
@@ -135,47 +136,47 @@ const SEARCH_DEBOUNCE_MS = 450;
 
 /** Search / grid filters. Dub info is only known once a title's sources are resolved, so the closest filter is "several sources" (usually dub + subtitles). */
 const YEAR_FILTERS = [
-  {value: 'all', label: 'Her yıl'},
-  {value: String(new Date().getFullYear() - 1), label: `${new Date().getFullYear() - 1} ve sonrası`},
-  {value: '2020', label: '2020 ve sonrası'},
-  {value: '2010', label: '2010 ve sonrası'},
-  {value: '2000', label: '2000 ve sonrası'},
-  {value: 'old', label: '2000 öncesi'},
+  {value: 'all', label: tx('Her yıl')},
+  {value: String(new Date().getFullYear() - 1), label: tx('{0} ve sonrası', new Date().getFullYear() - 1)},
+  {value: '2020', label: tx('2020 ve sonrası')},
+  {value: '2010', label: tx('2010 ve sonrası')},
+  {value: '2000', label: tx('2000 ve sonrası')},
+  {value: 'old', label: tx('2000 öncesi')},
 ];
 const RATING_FILTERS = [
-  {value: '0', label: 'Her puan'},
+  {value: '0', label: tx('Her puan')},
   {value: '6', label: 'IMDb 6+'},
   {value: '7', label: 'IMDb 7+'},
   {value: '8', label: 'IMDb 8+'},
 ];
 const SORT_OPTIONS = [
-  {value: 'default', label: 'Önerilen sıralama'},
-  {value: 'newest', label: 'Yeni çıkanlar'},
-  {value: 'rating', label: 'En yüksek puan'},
-  {value: 'oldest', label: 'En eskiler'},
-  {value: 'title', label: 'Ada göre'},
+  {value: 'default', label: tx('Önerilen sıralama')},
+  {value: 'newest', label: tx('Yeni çıkanlar')},
+  {value: 'rating', label: tx('En yüksek puan')},
+  {value: 'oldest', label: tx('En eskiler')},
+  {value: 'title', label: tx('Ada göre')},
 ];
 /** Süre sitelerin sayfalarından okunur; henüz okunmamış içerik süre filtresinde görünmez. */
 const DURATION_FILTERS = [
-  {value: 'all', label: 'Her süre'},
-  {value: 'short', label: '90 dk altı'},
-  {value: 'mid', label: '90–120 dk'},
-  {value: 'long', label: '2 saatten uzun'},
+  {value: 'all', label: tx('Her süre')},
+  {value: 'short', label: tx('90 dk altı')},
+  {value: 'mid', label: tx('90–120 dk')},
+  {value: 'long', label: tx('2 saatten uzun')},
 ];
 const LANGUAGE_FILTERS = [
-  {value: 'all', label: 'Tümü'},
-  {value: 'tr', label: 'Türkçe'},
-  {value: 'en', label: 'İngilizce'},
-  {value: 'ko', label: 'Korece'},
-  {value: 'ja', label: 'Japonca'},
-  {value: 'es', label: 'İspanyolca'},
-  {value: 'fr', label: 'Fransızca'},
+  {value: 'all', label: tx('Tümü')},
+  {value: 'tr', label: tx('Türkçe')},
+  {value: 'en', label: tx('İngilizce')},
+  {value: 'ko', label: tx('Korece')},
+  {value: 'ja', label: tx('Japonca')},
+  {value: 'es', label: tx('İspanyolca')},
+  {value: 'fr', label: tx('Fransızca')},
 ];
-const GENRE_OPTIONS = [{value: 'all', label: 'Her tür'}, ...GENRES.map(g => ({value: g, label: g}))];
+const GENRE_OPTIONS = [{value: 'all', label: tx('Her tür')}, ...GENRES.map(g => ({value: g, label: tx(g)}))];
 const ORIGIN_OPTIONS = [
-  {value: 'all', label: 'Yerli ve yabancı'},
-  {value: 'local', label: 'Yerli'},
-  {value: 'foreign', label: 'Yabancı'},
+  {value: 'all', label: tx('Yerli ve yabancı')},
+  {value: 'local', label: tx('Yerli')},
+  {value: 'foreign', label: tx('Yabancı')},
 ];
 /** Son seçilen sıralama cihazda hatırlanır. */
 const SORT_KEY = 'ozgurceizle.sortOrder';
@@ -366,7 +367,7 @@ export function App() {
         // Profil değişip uygulama kapandıysa eski sonuç bildirilmesin.
         if (!isCurrent) return;
         for (const hit of found.slice(0, 3)) {
-          const body = `${hit.person}: “${hit.item.title}” artık kaynaklarda`;
+          const body = tx('{0}: “{1}” artık kaynaklarda', hit.person, hit.item.title);
           showToast({body, uniqueID: `person-${hit.item.url}`});
           void notifyNewEpisodes(body);
         }
@@ -383,7 +384,7 @@ export function App() {
     const check = () => {
       for (const reminder of takeDueReminders()) {
         const minutes = Math.max(0, Math.round((reminder.start - Date.now() / 1000) / 60));
-        const body = `${reminder.channelName}: “${reminder.title}” ${minutes > 0 ? `${minutes} dakika sonra başlıyor` : 'başlıyor'}`;
+        const body = `${reminder.channelName}: “${reminder.title}” ${minutes > 0 ? tx('{0} dakika sonra başlıyor', minutes) : tx('başlıyor')}`;
         showToast({body, uniqueID: `reminder-${reminder.channelId}-${reminder.start}`});
         void notifyNow(body);
       }
@@ -451,7 +452,7 @@ export function App() {
 
   const providerOptions = useMemo(
     () => [
-      {value: 'all', label: `Tüm kaynaklar (${providers.length})`},
+      {value: 'all', label: tx('Tüm kaynaklar ({0})', providers.length)},
       ...providers.map(p => ({value: p.id, label: providerDisplayName(p, false)})),
     ],
     [providers],
@@ -561,9 +562,9 @@ export function App() {
     movie: t('nav.movies'),
     series: t('nav.series'),
     anime: 'Anime',
-    docs: 'Belgesel & NASA',
+    docs: tx('Belgesel & NASA'),
     live: t('nav.live'),
-    iptv: 'IPTV Arşivi',
+    iptv: tx('IPTV Arşivi'),
   };
   const heading = isSearchView
     ? `“${activeQuery}” ${t('search.resultsSuffix')}`
@@ -595,10 +596,10 @@ export function App() {
     {id: 'stats', label: t('action.stats'), icon: <Icon icon={ChartBar} />, onClick: () => setIsStatsOpen(true)},
     {id: 'transfer', label: t('action.transfer'), icon: <Icon icon={ArrowsLeftRight} />, onClick: () => setIsTransferOpen(true)},
     {id: 'import', label: t('action.import'), icon: <Icon icon={UploadSimple} />, onClick: () => setIsImportOpen(true)},
-    {id: 'downloads', label: 'İndirilenler', icon: <Icon icon={DownloadSimple} />, onClick: () => setIsDownloadsOpen(true)},
+    {id: 'downloads', label: tx('İndirilenler'), icon: <Icon icon={DownloadSimple} />, onClick: () => setIsDownloadsOpen(true)},
     {
       id: 'remote',
-      label: 'Telefon Kumandası',
+      label: tx('Telefon Kumandası'),
       icon: <Icon icon={DeviceMobile} />,
       onClick: () => setIsRemoteOpen(true),
     },
@@ -624,12 +625,12 @@ export function App() {
         language: s.language,
         default: i === subtitles.findIndex(x => /^tr|türk/i.test(`${x.language} ${x.label}`)),
       }));
-      const variant = {label: 'İndirilen dosya', streamUrl: videoUrl, referer: '', quality: item.quality ?? '', isHls: false, subtitles: subs};
+      const variant = {label: tx('İndirilen dosya'), streamUrl: videoUrl, referer: '', quality: item.quality ?? '', isHls: false, subtitles: subs};
       setIsDownloadsOpen(false);
       setIsSettingsOpen(false);
       setPlayer({title: item.title, mediaUrl: videoUrl, stream: {...variant, sources: [variant]}, item: null, series: null, episode: null, startIndex: 0});
     } catch (err) {
-      showToast({body: `Oynatılamadı: ${errorText(err)}`, type: 'error', uniqueID: 'offline-play'});
+      showToast({body: tx('Oynatılamadı: {0}', errorText(err)), type: 'error', uniqueID: 'offline-play'});
     }
   };
 
@@ -740,20 +741,20 @@ export function App() {
       )}>
       <VStack gap={6}>
         <CastBar />
-        {error && <Banner status="error" title="İçerikler yüklenemedi" description={error} collapsible={false} />}
+        {error && <Banner status="error" title={tx('İçerikler yüklenemedi')} description={error} collapsible={false} />}
         {zs.offlineSince !== null && (
           <Banner
             status="warning"
-            title="İnternet bağlantısı yok"
-            description={`${new Date(zs.offlineSince).toLocaleDateString('tr-TR')} tarihinde kaydedilen liste gösteriliyor. Bağlantı gelince kendiliğinden yenilenir.`}
+            title={tx('İnternet bağlantısı yok')}
+            description={tx('{0} tarihinde kaydedilen liste gösteriliyor. Bağlantı gelince kendiliğinden yenilenir.', new Date(zs.offlineSince).toLocaleDateString(uiLocale()))}
             collapsible={false}
           />
         )}
         {noTitleMatch && (
           <Banner
             status="info"
-            title={`“${activeQuery}” için tam eşleşme bulunamadı`}
-            description="Aşağıdakiler sitelerin açıklamalarına göre benzer bulduğu sonuçlar; aradığın içerik olmayabilir."
+            title={tx('“{0}” için tam eşleşme bulunamadı', activeQuery)}
+            description={tx('Aşağıdakiler sitelerin açıklamalarına göre benzer bulduğu sonuçlar; aradığın içerik olmayabilir.')}
             collapsible={false}
           />
         )}
@@ -775,15 +776,15 @@ export function App() {
               )}
               {showList && !isBuiltInList(activeList.id) && (
                 <DropdownMenu
-                  button={{label: 'Liste', variant: 'ghost'}}
+                  button={{label: tx('Liste'), variant: 'ghost'}}
                   alignment="end"
                   items={[
                     {
-                      label: 'Yeniden adlandır',
+                      label: tx('Yeniden adlandır'),
                       onClick: () => setNaming({mode: 'rename', id: activeList.id, name: activeList.name}),
                     },
                     {
-                      label: 'Listeyi sil',
+                      label: tx('Listeyi sil'),
                       variant: 'destructive',
                       onClick: () => {
                         deleteList(activeList.id);
@@ -804,7 +805,7 @@ export function App() {
               )}
               {advanced && !isOwnPage && (!compactFilters || filtersOpen || showList) && (
                 <Selector
-                  label="Kaynak"
+                  label={tx('Kaynak')}
                   isLabelHidden
                   width={isPhone ? '100%' : 220}
                   options={providerOptions}
@@ -817,7 +818,7 @@ export function App() {
               <HStack gap={3} vAlign="center" wrap="wrap">
                 {advanced && (
                   <Selector
-                    label="Yıl"
+                    label={tx('Yıl')}
                     isLabelHidden
                     width={filterWidth(190)}
                     options={YEAR_FILTERS}
@@ -826,7 +827,7 @@ export function App() {
                   />
                 )}
                 <Selector
-                  label="Tür"
+                  label={tx('Tür')}
                   isLabelHidden
                   width={filterWidth(170)}
                   options={GENRE_OPTIONS}
@@ -835,7 +836,7 @@ export function App() {
                 />
                 {advanced && (
                   <Selector
-                    label="Yapım"
+                    label={tx('Yapım')}
                     isLabelHidden
                     width={filterWidth(150)}
                     options={ORIGIN_OPTIONS}
@@ -845,7 +846,7 @@ export function App() {
                 )}
                 {advanced && (
                   <Selector
-                    label="Orijinal dil"
+                    label={tx('Orijinal dil')}
                     isLabelHidden
                     width={filterWidth(150)}
                     options={LANGUAGE_FILTERS}
@@ -855,7 +856,7 @@ export function App() {
                 )}
                 {advanced && (
                   <Selector
-                    label="Süre"
+                    label={tx('Süre')}
                     isLabelHidden
                     width={filterWidth(160)}
                     options={DURATION_FILTERS}
@@ -865,7 +866,7 @@ export function App() {
                 )}
                 {advanced && (
                   <Selector
-                    label="IMDb puanı"
+                    label={tx('IMDb puanı')}
                     isLabelHidden
                     width={filterWidth(150)}
                     options={RATING_FILTERS}
@@ -874,7 +875,7 @@ export function App() {
                   />
                 )}
                 <Selector
-                  label="Sıralama"
+                  label={tx('Sıralama')}
                   isLabelHidden
                   width={filterWidth(180)}
                   options={SORT_OPTIONS}
@@ -883,7 +884,7 @@ export function App() {
                 />
                 {advanced && (
                   <Switch
-                    label="Dublaj ve altyazı seçenekli"
+                    label={tx('Dublaj ve altyazı seçenekli')}
                     value={multiOnly}
                     onChange={setMultiOnly}
                   />
@@ -921,8 +922,8 @@ export function App() {
         ) : showList && activeListItems.length === 0 ? (
           <EmptyState
             icon={<Icon icon={BookmarkSimple} size="lg" />}
-            title="Bu liste boş"
-            description="Bir filmin kaynak seçme penceresinde ya da dizi sayfasında “Listeye ekle” düğmesiyle ekleyebilirsin."
+            title={tx('Bu liste boş')}
+            description={tx('Bir filmin kaynak seçme penceresinde ya da dizi sayfasında “Listeye ekle” düğmesiyle ekleyebilirsin.')}
           />
         ) : showList ? (
           <MediaGrid
@@ -933,7 +934,7 @@ export function App() {
             onOpen={openDetail}
             onRetry={refresh}
             onRemove={isEditingList ? item => removeFromList(activeList.id, item) : undefined}
-            removeLabel="Listeden çıkar"
+            removeLabel={tx('Listeden çıkar')}
           />
         ) : showDiscover ? (
           <>
@@ -954,8 +955,8 @@ export function App() {
           <>
             {isSearchView && people.length > 0 && (
               <VStack gap={3}>
-                <Heading level={3}>Kişiler</Heading>
-                <Rail gap={3} label="Kişiler">
+                <Heading level={3}>{tx('Kişiler')}</Heading>
+                <Rail gap={3} label={tx('Kişiler')}>
                   {people.map(person => (
                     <PersonCard
                       key={person.id}
@@ -1005,7 +1006,7 @@ export function App() {
                   {query.trim() ? (
                     <List hasDividers>
                       <ListItem
-                        label={`“${query.trim()}” için tüm sitelerde ara`}
+                        label={tx('“{0}” için tüm sitelerde ara', query.trim())}
                         startContent={<Icon icon={MagnifyingGlass} />}
                         endContent={<Kbd keys="Enter" />}
                         onClick={() => submitSearch(query)}
@@ -1014,7 +1015,7 @@ export function App() {
                         <ListItem
                           key={item.url}
                           label={item.title}
-                          description={[item.year, item.mediaType === 'series' ? 'Dizi' : 'Film'].filter(Boolean).join(' · ')}
+                          description={[item.year, item.mediaType === 'series' ? tx('Dizi') : tx('Film')].filter(Boolean).join(' · ')}
                           startContent={<Icon icon={item.mediaType === 'series' ? Television : FilmSlate} />}
                           endContent={<Icon icon={CaretRight} color="secondary" />}
                           onClick={() => quickPick(item)}
@@ -1043,17 +1044,17 @@ export function App() {
                     </VStack>
                   ) : (
                     <Text type="supporting" color="secondary">
-                      Film ya da dizi adını yaz: katalogdaki eşleşmeler anında çıkar, Enter ile tüm sitelerde aranır.
+                      {tx('Film ya da dizi adını yaz: katalogdaki eşleşmeler anında çıkar, Enter ile tüm sitelerde aranır.')}
                     </Text>
                   )}
                   <HStack gap={3} vAlign="center">
                     <HStack gap={1} vAlign="center">
                       <Kbd keys="Enter" />
-                      <Text type="supporting" color="secondary">tüm sitelerde ara</Text>
+                      <Text type="supporting" color="secondary">{tx('tüm sitelerde ara')}</Text>
                     </HStack>
                     <HStack gap={1} vAlign="center">
                       <Kbd keys="Escape" />
-                      <Text type="supporting" color="secondary">kapat</Text>
+                      <Text type="supporting" color="secondary">{tx('kapat')}</Text>
                     </HStack>
                   </HStack>
                 </VStack>
@@ -1161,9 +1162,9 @@ export function App() {
 
       {naming && (
         <ListNameDialog
-          title={naming.mode === 'new' ? 'Yeni liste' : 'Listeyi yeniden adlandır'}
+          title={naming.mode === 'new' ? tx('Yeni liste') : tx('Listeyi yeniden adlandır')}
           initialName={naming.mode === 'rename' ? naming.name : ''}
-          confirmLabel={naming.mode === 'new' ? 'Oluştur' : 'Kaydet'}
+          confirmLabel={naming.mode === 'new' ? tx('Oluştur') : tx('Kaydet')}
           onConfirm={name => {
             if (naming.mode === 'rename') {
               renameList(naming.id, name);

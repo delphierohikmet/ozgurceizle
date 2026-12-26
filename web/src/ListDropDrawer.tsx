@@ -8,6 +8,7 @@ import type {MediaItem} from './api';
 import {useDraggedItem, useDropTarget} from './dnd';
 import {FAVORITES_ID, addToList, useLists} from './lists';
 import type {UserList} from './lists';
+import {tx} from './tx';
 import styles from './dnd.module.css';
 
 function ListTarget({list}: {list: UserList}) {
@@ -22,7 +23,7 @@ function ListTarget({list}: {list: UserList}) {
         <Icon icon={list.id === FAVORITES_ID ? Heart : BookmarkSimple} />
         <VStack gap={0}>
           <Text weight="semibold" maxLines={1}>{list.name}</Text>
-          <Text type="supporting" color="secondary">{`${list.entries.length} içerik`}</Text>
+          <Text type="supporting" color="secondary">{tx('{0} içerik', list.entries.length)}</Text>
         </VStack>
       </HStack>
     </div>
@@ -35,7 +36,7 @@ function NewListTarget({onNewList}: {onNewList: (item: MediaItem) => void}) {
     <div className={styles.target} data-over={target.isOver} {...target.props}>
       <HStack gap={3} vAlign="center">
         <Icon icon={Plus} />
-        <Text weight="semibold">Yeni listeye</Text>
+        <Text weight="semibold">{tx('Yeni listeye')}</Text>
       </HStack>
     </div>
   );
@@ -50,9 +51,9 @@ export function ListDropDrawer({onNewList}: {onNewList: (item: MediaItem) => voi
   const lists = useLists();
   if (!dragged) return null;
   return (
-    <div className={styles.drawer} role="region" aria-label="Listeye bırak">
+    <div className={styles.drawer} role="region" aria-label={tx('Listeye bırak')}>
       <VStack gap={3}>
-        <Heading level={3}>Listeye bırak</Heading>
+        <Heading level={3}>{tx('Listeye bırak')}</Heading>
         <Text type="supporting" color="secondary" maxLines={2}>
           {dragged.title}
         </Text>

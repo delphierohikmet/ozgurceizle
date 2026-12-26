@@ -6,6 +6,7 @@
 import {invoke} from '@tauri-apps/api/core';
 
 import {isTauriRuntime} from './webApi';
+import {tx} from './tx';
 
 const KEY_STORAGE = 'ozgurceizle:opensubtitles-key';
 
@@ -71,7 +72,7 @@ export async function downloadSubtitle(fileId: number): Promise<string> {
 
 /** Listedeki adı: "Türkçe · Release adı". */
 export function hitLabel(hit: SubtitleHit): string {
-  const lang = hit.language === 'tr' ? 'Türkçe' : hit.language === 'en' ? 'İngilizce' : hit.language.toUpperCase();
+  const lang = hit.language === 'tr' ? tx('Türkçe') : hit.language === 'en' ? tx('İngilizce') : hit.language.toUpperCase();
   const release = hit.release.length > 40 ? `${hit.release.slice(0, 40)}…` : hit.release;
   return release ? `${lang} · ${release}` : lang;
 }

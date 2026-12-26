@@ -42,6 +42,7 @@ sayfasında görünür.
 
 ```sh
 npm run typecheck                           # TypeScript
+npm test                                    # arayüz testleri
 cd src-tauri && cargo fmt && cargo clippy   # Rust biçim ve uyarılar
 cargo test                                  # varsa testler
 ```
@@ -49,6 +50,8 @@ cargo test                                  # varsa testler
 - Bir PR tek bir işi yapsın (bir hata düzeltmesi ya da bir özellik). Küçük PR'lar daha hızlı birleşir.
 - Arayüzde [Astryx](https://astryx.atmeta.com/) bileşenlerini kullan; özel CSS ekleme
   (oynatıcı `web/src/player/` kendi CSS modüllerini kullanır, o bir istisna).
+- Ekranda görünen metni Türkçe yaz ve `tx('…')` içine al, İngilizcesini `web/src/i18n.en.ts` sözlüğüne ekle.
+  Değerler `{0}`, `{1}` ile girer: `tx('{0} yeni bölüm', sayi)`. Karşılığı unutulan metni `npm test` yakalar.
 - Arayüz değiştirdiysen PR'a ekran görüntüsü ekle; TV arayüzünü `?tv` ile masaüstünde deneyebilirsin.
 - Gizli anahtar, şifre, kişisel bilgi ya da derlenmiş dosya (`.apk`, `.exe`, `target/`) commit'leme.
 

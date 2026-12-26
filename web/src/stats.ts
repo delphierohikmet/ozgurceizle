@@ -6,6 +6,7 @@
 import {useSyncExternalStore} from 'react';
 
 import {readStorage, writeStorage} from './player/playerUtils';
+import {tx} from './tx';
 
 const STORAGE_KEY = 'ozgurceizle.stats.v1';
 const FLUSH_MS = 10_000;
@@ -140,10 +141,10 @@ export function summarize(s: StatsStore, now = new Date()): StatsSummary {
 /** 5400 → "1 sa 30 dk", 900 → "15 dk". */
 export function durationLabel(seconds: number): string {
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} dk`;
+  if (minutes < 60) return tx('{0} dk', minutes);
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m ? `${h} sa ${m} dk` : `${h} sa`;
+  return m ? tx('{0} sa {1} dk', h, m) : tx('{0} sa', h);
 }
 
 /** Bugün izlenen toplam süre (saniye); henüz yazılmamış son birkaç saniye dahil. */

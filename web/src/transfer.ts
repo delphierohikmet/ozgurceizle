@@ -11,6 +11,7 @@ import {historyKey} from './history';
 import type {HistoryEntry, Progress} from './history';
 import {scopedKey} from './profiles';
 import type {StatsStore} from './stats';
+import {tx} from './tx';
 
 const KEYS = {
   history: 'ozgurceizle.history.v1',
@@ -173,7 +174,7 @@ export function applyPacket(raw: string): {titles: number; lists: number} {
     /* aşağıda anlaşılır bir hata verilir */
   }
   if (packet?.format !== FORMAT || !packet.data || typeof packet.data !== 'object') {
-    throw new Error('Bu bir Özgürce İzle aktarımı değil');
+    throw new Error(tx('Bu bir Özgürce İzle aktarımı değil'));
   }
   const {data} = packet;
   // Önce hepsi birleştirilir, sonra yazılır: bozuk bir parça yarım aktarım bırakmasın.

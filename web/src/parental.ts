@@ -14,6 +14,7 @@ import {metaOf} from './meta';
 import {activeProfile} from './profiles';
 import {todaySeconds} from './stats';
 import {fetchDetails} from './tmdbData';
+import {tx} from './tx';
 
 const CERT_KEY = 'ozgurceizle.certs.v1';
 const MAX_ENTRIES = 6000;
@@ -166,14 +167,14 @@ export function watchLimit(now = new Date()): WatchLimit {
 export function limitMessage(limit: WatchLimit): {title: string; description: string} | null {
   if (limit.kind === 'time') {
     return {
-      title: 'Bugünlük izleme süren doldu',
-      description: `Bu profil için günlük sınır ${limit.minutes} dakika. Yarın devam edebilirsin.`,
+      title: tx('Bugünlük izleme süren doldu'),
+      description: tx('Bu profil için günlük sınır {0} dakika. Yarın devam edebilirsin.', limit.minutes),
     };
   }
   if (limit.kind === 'bedtime') {
     return {
-      title: 'Yatma saati geldi',
-      description: `Bu profilde ${limit.bedtime} ile ${MORNING} arasında izlenemiyor.`,
+      title: tx('Yatma saati geldi'),
+      description: tx('Bu profilde {0} ile {1} arasında izlenemiyor.', limit.bedtime, MORNING),
     };
   }
   return null;

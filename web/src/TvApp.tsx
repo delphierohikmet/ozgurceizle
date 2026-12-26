@@ -13,6 +13,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {Spinner} from '@astryxdesign/core/Spinner';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Banner} from '@astryxdesign/core/Banner';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {Button} from '@astryxdesign/core/Button';
 import {
   ArrowsLeftRight,
@@ -61,6 +62,7 @@ import {TransferDialog} from './TransferDialog';
 import {ProfileSwitcher} from './ProfileSwitcher';
 import {AppContextMenu} from './ContextMenu';
 import {indexTvItemsByUrl} from './tvItems';
+import {tx} from './tx';
 
 /** Listeler ve robotun seçkisi ana sayfada şerit; ayrı sekmeleri yok. */
 type View = 'home' | 'movie' | 'series' | 'anime' | 'live' | 'search';
@@ -84,7 +86,6 @@ function TvRow({
 }: {
   onApproach?: () => void;
   title: string;
-  subtitle?: string;
   items: MediaItem[];
   captions?: Record<string, string>;
   busyUrl: string | null;
@@ -118,8 +119,8 @@ function TvRow({
       }}>
       <VStack gap={2}>
         <HStack gap={4} vAlign="center">
-          <Heading level={3}>{title}</Heading>
-          {active && <Text>OK · Ayrıntılar  •  Basılı tut · Oynat</Text>}
+          <Heading level={3} accessibilityLevel={2}>{title}</Heading>
+          {active && <Text>{tx('OK · Ayrıntılar  •  Basılı tut · Oynat')}</Text>}
         </HStack>
         <Carousel gap={2} hasButtons={false} hasEdgeFade={false} aria-label={title}>
           {items.map(item => (
@@ -232,7 +233,6 @@ export function TvApp() {
       filledLists.map(({list, items}) => ({
         id: `list-${list.id}`,
         title: list.name,
-        subtitle: `${items.length} içerik`,
         items,
         captions: undefined as Record<string, string> | undefined,
       })),
@@ -424,7 +424,7 @@ export function TvApp() {
   if (isLoading && catalog.length === 0) {
     body = (
       <Center padding={10}>
-        <Spinner size="xl" label="İçerikler 12 kaynaktan toplanıyor…" />
+        <Spinner size="xl" label={tx('İçerikler 12 kaynaktan toplanıyor…')} />
       </Center>
     );
   } else if (view === 'home') {
@@ -435,7 +435,6 @@ export function TvApp() {
             key={rail.id}
             onApproach={index === railLimit - 2 && rails.length > railLimit ? moreRails : undefined}
             title={rail.title}
-            subtitle={rail.subtitle}
             items={rail.items}
             captions={rail.captions}
             busyUrl={busyUrl}
@@ -450,8 +449,8 @@ export function TvApp() {
       gridItems.length === 0 ? (
         <EmptyState
           icon={<Icon icon={MagnifyingGlass} size="lg" />}
-          title="Burada henüz içerik yok"
-          description="Kaynaklardan yeni içerikler geldikçe bu bölüm dolacak. Arama sekmesinden de bulabilirsin."
+          title={tx('Burada henüz içerik yok')}
+          description={tx('Kaynaklardan yeni içerikler geldikçe bu bölüm dolacak. Arama sekmesinden de bulabilirsin.')}
         />
       ) : (
         <TvGrid items={gridItems} busyUrl={busyUrl} onOpen={openItem} />
@@ -462,11 +461,11 @@ export function TvApp() {
     body = (
       <VStack gap={6}>
         <TextInput
-          label="Ara"
+          label={tx('Ara')}
           isLabelHidden
           type="search"
           size="lg"
-          placeholder="Film veya dizi adı yaz…"
+          placeholder={tx('Film veya dizi adı yaz…')}
           value={query}
           onChange={setQuery}
           onEnter={() => void zs.runSearch(query)}
@@ -477,8 +476,8 @@ export function TvApp() {
         {activeQuery && !isSearching && results.length === 0 ? (
           <EmptyState
             icon={<Icon icon={MagnifyingGlass} size="lg" />}
-            title="Sonuç bulunamadı"
-            description={`“${activeQuery}” için hiçbir kaynakta eşleşme yok.`}
+            title={tx('Sonuç bulunamadı')}
+            description={tx('“{0}” için hiçbir kaynakta eşleşme yok.', activeQuery)}
           />
         ) : (
           <TvGrid items={results} busyUrl={busyUrl} onOpen={openItem} />
@@ -494,6 +493,7 @@ export function TvApp() {
       <Layout
         header={
           <LayoutHeader padding={3}>
+            <VisuallyHidden as="h1">Özgürce İzle</VisuallyHidden>
             {/* Sade TV üst menüsü: solda logo, ortada sekmeler, sağda araçlar menüsü ve profil. */}
             <HStack gap={2} vAlign="center" data-tv-header="">
               <StackItem size="fill">
@@ -501,31 +501,31 @@ export function TvApp() {
               </StackItem>
               <div className={tvStyles.tabs} data-tv-tabs="">
                 <TabList value={view} onChange={changeView} size="md">
-                  <Tab value="search" label="Ara" icon={<Icon icon={MagnifyingGlass} />} />
-                  <Tab value="home" label="Ana sayfa" />
-                  <Tab value="series" label="Diziler" />
-                  <Tab value="movie" label="Filmler" />
+                  <Tab value="search" label={tx('Ara')} icon={<Icon icon={MagnifyingGlass} />} />
+                  <Tab value="home" label={tx('Ana sayfa')} />
+                  <Tab value="series" label={tx('Diziler')} />
+                  <Tab value="movie" label={tx('Filmler')} />
                   <Tab value="anime" label="Anime" />
-                  <Tab value="live" label="Canlı TV" />
+                  <Tab value="live" label={tx('Canlı TV')} />
                 </TabList>
               </div>
               <StackItem size="fill">
                 <HStack gap={1} vAlign="center" justify="end">
                   <DropdownMenu
-                    button={{label: 'Daha fazla', variant: 'ghost', size: 'md', isIconOnly: true, icon: <Icon icon={DotsThreeOutline} />}}
+                    button={{label: tx('Daha fazla'), variant: 'ghost', size: 'md', isIconOnly: true, icon: <Icon icon={DotsThreeOutline} />}}
                     hasChevron={false}
                     alignment="end"
                     menuWidth={280}
                     items={[
                       {
                         id: 'random',
-                        label: 'Rastgele oynat',
+                        label: tx('Rastgele oynat'),
                         icon: <Icon icon={Shuffle} />,
                         isDisabled: catalog.length === 0,
                         onClick: () => void zs.playRandom(),
                       },
-                      {id: 'phone', label: 'Telefonla kumanda et', icon: <Icon icon={DeviceMobile} />, onClick: () => setIsPhoneRemoteOpen(true)},
-                      {id: 'transfer', label: 'Cihazlar arası taşı', icon: <Icon icon={ArrowsLeftRight} />, onClick: () => setIsTransferOpen(true)},
+                      {id: 'phone', label: tx('Telefonla kumanda et'), icon: <Icon icon={DeviceMobile} />, onClick: () => setIsPhoneRemoteOpen(true)},
+                      {id: 'transfer', label: tx('Cihazlar arası taşı'), icon: <Icon icon={ArrowsLeftRight} />, onClick: () => setIsTransferOpen(true)},
                       ...(tvLayout && !isTvForced
                         ? [
                             {
@@ -548,7 +548,7 @@ export function TvApp() {
           <LayoutContent padding={6}>
             <VStack gap={6}>
               <CastBar />
-              {error && <Banner status="error" title="İçerikler yüklenemedi" description={error} collapsible={false} />}
+              {error && <Banner status="error" title={tx('İçerikler yüklenemedi')} description={error} collapsible={false} />}
               {body}
             </VStack>
           </LayoutContent>
@@ -631,7 +631,7 @@ export function TvApp() {
       )}
 
       {zs.player && (
-        <Suspense fallback={<Spinner label="Oynatıcı hazırlanıyor…" />}>
+        <Suspense fallback={<Spinner label={tx('Oynatıcı hazırlanıyor…')} />}>
           <Player
             key={`${zs.player.episode?.url ?? zs.player.title}|${zs.player.stream.streamUrl}`}
             title={zs.player.title}

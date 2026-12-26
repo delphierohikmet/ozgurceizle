@@ -4,6 +4,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {Text} from '@astryxdesign/core/Text';
 import type {Icon as PhosphorIcon} from '@phosphor-icons/react';
 import {enableLiteGlass, isLowEndDevice} from './liquidGlass';
+import {tx} from './tx';
 import styles from './navigation.module.css';
 
 interface NavigationProps {
@@ -22,7 +23,7 @@ export function Navigation({label, children, mobile, onHome, actions}: Navigatio
   if (mobile) return <nav className={styles.bottom} aria-label={label}>{children}</nav>;
   return (
     <nav className={styles.header} aria-label={label}>
-      <button type="button" className={styles.brand} onClick={onHome} aria-label="Özgürce İzle, ana sayfa" title="Ana sayfa">
+      <button type="button" className={styles.brand} onClick={onHome} aria-label={tx('Özgürce İzle, ana sayfa')} title={tx('Ana sayfa')}>
         <img src="./logo.svg" width={36} height={36} alt="" />
         <Text type="large" weight="bold" color="inherit">Özgürce İzle</Text>
       </button>
