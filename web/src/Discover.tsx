@@ -397,7 +397,7 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
   const top10Rail = top10.length > 0 && (
     <section className={`${cardStyles.rail} ${cardStyles.top10Rail}`}>
       <VStack gap={3}>
-        <HStack gap={3} vAlign="center">
+        <HStack gap={3} vAlign="center" className={featured.length && top10After < 0 ? cardStyles.overHeroTitle : undefined}>
           <StackItem size="fill"><Heading level={2}>Bugünün popülerleri</Heading></StackItem>
           <Button label="Tümünü gör" variant="ghost" size="sm" onClick={() => onShowAll('all')} />
         </HStack>
@@ -421,7 +421,7 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
         {/* Ekran dışındaki raflar çizilmez (content-visibility): kaydırma hafifler. */}
         <div className={cardStyles.rail}>
         <VStack gap={2}>
-          <HStack gap={3} vAlign="end">
+          <HStack gap={3} vAlign="end" className={featured.length && top10After >= 0 && index === 0 ? cardStyles.overHeroTitle : undefined}>
             <StackItem size="fill">
               {/* v2: akış platformlarındaki gibi raf başlığı tek başına, açıklamasız. */}
               <Heading level={3} accessibilityLevel={2} maxLines={1}>{rail.title}</Heading>

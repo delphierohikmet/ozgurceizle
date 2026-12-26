@@ -8,6 +8,8 @@
   min-height: 360px;
   isolation: isolate;
   background: var(--color-background-surface);
+  /* Yazılar her temada koyu geçişin üstünde: açık temada da koyu yüzey renkleri kullanılır. */
+  color-scheme: dark;
 }
 
 .tv {
@@ -184,6 +186,7 @@
 }
 
 .billboard .shade {
+  /* Alttaki geçiş sayfanın kendi zeminine karışır. */
   background:
     linear-gradient(77deg, rgb(0 0 0 / 0.9) 0%, rgb(0 0 0 / 0.54) 38%, rgb(0 0 0 / 0) 78%),
     linear-gradient(180deg, rgb(0 0 0 / 0.5) 0%, rgb(0 0 0 / 0) 16%),
@@ -231,6 +234,11 @@
   transition: background-color 300ms ease;
 }
 
+/* Vitrinin koyu görselinin üstündeyken menü yazıları her temada açık renk. */
+:global(html[data-billboard]:not([data-scrolled])) :global(.astryx-app-shell-header):not(:has([aria-keyshortcuts][aria-current])) {
+  color-scheme: dark;
+}
+
 :global(html[data-billboard]) :global(.astryx-app-shell-header) :global(.astryx-layout-header),
 :global(html[data-billboard]) :global(.astryx-app-shell-header) :global(.astryx-top-nav) {
   background-color: transparent;
@@ -255,6 +263,7 @@
   bottom: clamp(5rem, 9vw, 10rem);
   align-items: center;
   gap: var(--spacing-2);
+  color-scheme: dark;
 }
 
 .choice {

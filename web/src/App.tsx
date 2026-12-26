@@ -730,7 +730,7 @@ export function App() {
   return (
     <AppShell contentPadding={isNarrow ? 3 : 6}
       topNav={!player && (
-        <Navigation label={isPhone ? t('nav.tools') : t('nav.menu')} onHome={() => goTo('discover')}
+        <Navigation label={t('nav.tools')} onHome={() => goTo('discover')}
           actions={<>
             {isPhone ? more : searchAction}
             <NavItem iconOnly label={t('action.settings')} icon={GearSix} onClick={openSettings} />

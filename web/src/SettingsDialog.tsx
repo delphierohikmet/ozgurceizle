@@ -261,7 +261,7 @@ export function SettingsDialog({
 
   const section_appearance = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.appearance')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.appearance')}</Heading>
           <Switch
             label={t('settings.advancedMode')}
             description={t('settings.advancedModeDesc')}
@@ -313,7 +313,7 @@ export function SettingsDialog({
   );
   const section_playback = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.playback')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.playback')}</Heading>
           <Selector
             label={t('settings.audio')}
             description={t('settings.audioDesc')}
@@ -333,7 +333,7 @@ export function SettingsDialog({
   );
   const section_notify = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.notificationsProfiles')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.notificationsProfiles')}</Heading>
           <Switch
             label={t('settings.notifyNewEpisodes')}
             description={t('settings.notifyNewEpisodesDesc')}
@@ -367,7 +367,7 @@ export function SettingsDialog({
   );
   const section_trakt = (
         <VStack gap={3}>
-          <Heading level={3}>Trakt</Heading>
+          <Heading level={3} accessibilityLevel={2}>Trakt</Heading>
           <Text type="supporting" color="secondary">
             Trakt hesabını bağlayarak izlediklerini ve izleme listeni içe aktarabilirsin.
           </Text>
@@ -447,7 +447,7 @@ export function SettingsDialog({
   );
   const section_sites = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.sites')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.sites')}</Heading>
           <Text type="supporting" color="secondary">
             {t('settings.sitesDesc')}
           </Text>
@@ -458,7 +458,7 @@ export function SettingsDialog({
             onChange={v => updateSettings({showSiteNames: v})}
           />
           <VStack gap={2}>
-            <Heading level={4}>Yeni site öner</Heading>
+            <Heading level={4} accessibilityLevel={3}>Yeni site öner</Heading>
             <Text type="supporting" color="secondary">
               Her site için ayrı okuma kodu gerekir; önerdiğin site incelenip sonraki bir sürümde eklenir.
             </Text>
@@ -495,7 +495,7 @@ export function SettingsDialog({
   );
   const section_about = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.about')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.about')}</Heading>
           <Text>
             {t('settings.aboutTagline')}
           </Text>

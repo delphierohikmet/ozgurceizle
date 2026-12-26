@@ -243,6 +243,11 @@
   .overHero { margin: 0; }
 }
 
+/* İlk rafın başlığı vitrinin koyu görselinin üstüne düşer: açık temada da açık renk yazı. */
+@media (min-width: 45.01rem) {
+  .overHeroTitle { color-scheme: dark; }
+}
+
 /* İlk 10 kartı: kart zemini yok; beyaz çerçeve yalnız afişte. */
 .top10Rail [data-card] {
   background: transparent !important;
