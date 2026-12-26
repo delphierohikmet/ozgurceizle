@@ -112,7 +112,9 @@ export interface StatsSummary {
 export function summarize(s: StatsStore, now = new Date()): StatsSummary {
   const sum = (d: DayTotals) => d.movie + d.series + d.live;
   const today = dayKey(now);
-  const weekAgo = dayKey(new Date(now.getTime() - 6 * 86_400_000));
+  // Takvim günüyle geri gidilir: yaz saati geçişinde bir gün 23 ya da 25 saattir.
+  const daysAgo = (n: number) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  const weekAgo = daysAgo(6);
   const monthPrefix = today.slice(0, 7);
   let week = 0;
   let month = 0;
@@ -128,7 +130,7 @@ export function summarize(s: StatsStore, now = new Date()): StatsSummary {
     byKind.live += totals.live;
   }
   const recent = Array.from({length: 14}, (_, i) => {
-    const day = dayKey(new Date(now.getTime() - (13 - i) * 86_400_000));
+    const day = daysAgo(13 - i);
     return {day, seconds: s.days[day] ? sum(s.days[day]) : 0};
   });
   const top = Object.entries(s.titles)

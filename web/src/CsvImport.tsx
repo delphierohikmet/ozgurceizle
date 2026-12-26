@@ -70,7 +70,9 @@ function readRows(text: string, fileName: string): {rows: Row[]; kind: Kind; sou
     const year = col('year');
     const rating = col('your rating');
     const type = col('title type');
-    const rows = table.slice(1).map(r => {
+    // Bölüm satırları ("TV Episode", örn. "Pilot") aynı adlı bir filmle eşleşmesin.
+    const titles = table.slice(1).filter(r => !/episode|game/i.test(r[type] ?? ''));
+    const rows = titles.map(r => {
       const kind = (r[type] ?? '').toLowerCase();
       return {
         title: r[title] ?? '',

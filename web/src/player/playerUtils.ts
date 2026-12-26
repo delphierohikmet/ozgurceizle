@@ -1,6 +1,6 @@
 /** Oynatıcıların ortak, React'tan bağımsız yardımcıları. */
 import {scopedKey} from '../profiles';
-import {tx} from '../tx';
+import {tx, uiLocale} from '../tx';
 
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export type PlaybackRate = (typeof PLAYBACK_RATES)[number];
@@ -90,6 +90,11 @@ function decodeVttEntities(text: string): string {
   });
 }
 
+/** Biçim etiketleri (`<i>`, SRT'den kalan `{\\an8}`) atılmış satır. */
+function plainCueLine(line: string): string {
+  return decodeVttEntities(line.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>|\{\\[^}]*\}/g, '')).trim();
+}
+
 export function parseWebVTT(vttText: string): SubtitleCue[] {
   const cues: SubtitleCue[] = [];
   const lines = String(vttText || '').replace(/\r\n|\r/g, '\n').split('\n');
@@ -103,31 +108,47 @@ export function parseWebVTT(vttText: string): SubtitleCue[] {
       const start = parseVttTime(startPart);
       const end = parseVttTime(endPart?.trim().split(' ')[0]);
       i += 1;
-      let text = '';
-      while (i < lines.length && (lines[i] ?? '').trim() !== '') {
-        text += (text ? '\n' : '') + decodeVttEntities((lines[i] ?? '').replace(/<[^>]*>/g, '')).trim();
+      const body: string[] = [];
+      while (i < lines.length && (lines[i] ?? '').trim() !== '' && !(lines[i] ?? '').includes('-->')) {
+        body.push(plainCueLine(lines[i] ?? ''));
         i += 1;
       }
-      if (Number.isFinite(start) && Number.isFinite(end) && text) cues.push({ start, end, text });
+      // Boş satırla ayrılmamış altyazıda sonraki satırın sıra numarası buraya karışır.
+      if ((lines[i] ?? '').includes('-->')) {
+        if (/^\d+$/.test(body[body.length - 1] ?? '')) body.pop();
+        i -= 1;
+      }
+      const text = body.filter(Boolean).join('\n');
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && text) cues.push({ start, end, text });
     }
     i += 1;
   }
-  return cues;
+  return cues.sort((a, b) => a.start - b.start);
 }
 
-/** Sıralı ipucu listesinde ikili arama: timeupdate başına O(log n). */
+/** Üst üste binen satır aranırken geriye bakılan en fazla ipucu. */
+const MAX_OVERLAP = 24;
+
+/**
+ * O anki altyazı; `cues` başlangıca göre sıralıdır (parseWebVTT). Başlamış son
+ * ipucu ikili aramayla bulunur, ondan geriye hâlâ süren satırlar da eklenir:
+ * iki kişi aynı anda konuşurken ikisi de görünür.
+ */
 export function cueAt(cues: SubtitleCue[], time: number): string {
   let low = 0;
   let high = cues.length - 1;
   while (low <= high) {
     const mid = (low + high) >> 1;
-    const cue = cues[mid];
-    if (!cue) break;
-    if (time < cue.start) high = mid - 1;
-    else if (time > cue.end) low = mid + 1;
-    else return cue.text;
+    if ((cues[mid]?.start ?? Infinity) <= time) low = mid + 1;
+    else high = mid - 1;
   }
-  return '';
+  const active: string[] = [];
+  for (let i = high; i >= 0 && i > high - MAX_OVERLAP; i -= 1) {
+    const cue = cues[i];
+    // Aynı satırın iki kez yazıldığı dosyalar var; bir kez gösterilir.
+    if (cue && time < cue.end && !active.includes(cue.text)) active.unshift(cue.text);
+  }
+  return active.join('\n');
 }
 
 /* ------------------------------------------------------------- etiketler */
@@ -165,7 +186,7 @@ export function languageLabel(value: string | undefined): string {
 }
 
 export function rateLabel(rate: number): string {
-  return rate === 1 ? 'Normal' : `${String(rate).replace('.', ',')}×`;
+  return rate === 1 ? 'Normal' : `${rate.toLocaleString(uiLocale())}×`;
 }
 
 /* ------------------------------------------------------------ yerel ayar */

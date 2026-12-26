@@ -1101,7 +1101,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     const controller = new AbortController();
     fetch(trackInfo.file, { signal: controller.signal })
       .then((res) => (res.ok ? res.text() : ''))
-      .then((vttText) => { if (vttText) setCues(parseWebVTT(vttText).sort((a, b) => a.start - b.start)); })
+      .then((vttText) => { if (vttText) setCues(parseWebVTT(vttText)); })
       .catch(() => { if (!controller.signal.aborted) setCues([]); });
     return () => { controller.abort(); setCues([]); };
   }, [media.playbackUrl, subtitleTracks, selectedSubtitle]);
