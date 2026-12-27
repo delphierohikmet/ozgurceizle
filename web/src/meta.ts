@@ -11,6 +11,7 @@ import type {MediaItem} from './api';
 import {historyKey} from './history';
 import {backgroundTurn} from './background';
 import {readStorage, writeStorage} from './player/playerUtils';
+import {parseRecord} from './storage';
 import {tx} from './tx';
 
 export interface MediaMeta {
@@ -44,8 +45,7 @@ export const GENRES = [
 let store: Record<string, Stored> = readStorage<Record<string, Stored>>(
   STORAGE_KEY,
   raw => {
-    const v: unknown = JSON.parse(raw);
-    return v && typeof v === 'object' ? (v as Record<string, Stored>) : undefined;
+    return parseRecord<Stored>(raw, 'object');
   },
   {},
 );

@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import type {RefObject} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 import type {MediaItem} from './api';
+import {parseRecord} from './storage';
 import {titleKey} from './titleKey';
 import {isWebApiEnabled, webApiCall} from './webApi';
 
@@ -108,12 +109,7 @@ export async function testTmdbKey(key: string): Promise<boolean> {
 type CacheEntry = {i: number; b: string | null; p?: string; l: string | null; r: string | null; o?: string; m?: 1} | {miss: number};
 
 function readCache(): Record<string, CacheEntry> {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, CacheEntry>) : {};
-  } catch {
-    return {};
-  }
+  return parseRecord(localStorage.getItem(CACHE_KEY), 'object');
 }
 
 const cache = readCache();

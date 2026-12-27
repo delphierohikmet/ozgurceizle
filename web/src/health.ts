@@ -3,6 +3,7 @@
  * Sık açılmayan sitelerin kaynakları listenin sonuna iner. Cihaz başına.
  */
 import type {StreamResult} from './api';
+import {parseRecord} from './storage';
 
 const KEY = 'ozgurceizle.sourceHealth.v1';
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -11,12 +12,7 @@ const MAX_EVENTS = 40;
 type Events = Record<string, {at: number; ok: boolean}[]>;
 
 function load(): Events {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Events) : {};
-  } catch {
-    return {};
-  }
+  return parseRecord(window.localStorage.getItem(KEY), 'array', list => list.every(e => typeof e?.at === 'number'));
 }
 
 /** "[HDFilm VIP] Türkçe Dublaj" → "HDFilm VIP"; etiketsizse tüm etiket. */

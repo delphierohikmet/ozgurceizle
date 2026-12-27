@@ -11,7 +11,7 @@
  * Hepsi cihazda çalışır; ses ya da iz hiçbir yere gönderilmez.
  */
 
-import {saveLocal} from './storage';
+import {parseRecord, saveLocal} from './storage';
 
 const STORE_KEY = 'ozgurceizle.introPrints.v1';
 export const FPS = 10;
@@ -42,11 +42,7 @@ interface SeriesPrints {
 type Store = Record<string, SeriesPrints>;
 
 function load(): Store {
-  try {
-    return JSON.parse(window.localStorage.getItem(STORE_KEY) || '{}') as Store;
-  } catch {
-    return {};
-  }
+  return parseRecord(window.localStorage.getItem(STORE_KEY), 'object', s => typeof s.episodes === 'object' && s.episodes !== null);
 }
 
 function save(store: Store) {

@@ -3,6 +3,7 @@
  * sayılmaz) gün gün ve başlık başlık cihazda tutulur. Tür bilgisi henüz
  * olmadığından film / dizi / canlı TV ayrımı ve en çok izlenenler gösterilir.
  */
+import {recordOf} from './storage';
 import {useSyncExternalStore} from 'react';
 
 import {readStorage, writeStorage} from './player/playerUtils';
@@ -32,7 +33,7 @@ let store: StatsStore = readStorage<StatsStore>(
   STORAGE_KEY,
   raw => {
     const v = JSON.parse(raw) as Partial<StatsStore> | null;
-    return v && typeof v === 'object' ? {days: v.days ?? {}, titles: v.titles ?? {}} : undefined;
+    return {days: recordOf(v?.days, 'object'), titles: recordOf(v?.titles, 'object')};
   },
   {days: {}, titles: {}},
 );

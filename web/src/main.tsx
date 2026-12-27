@@ -12,6 +12,7 @@ import {LayerProvider} from '@astryxdesign/core/Layer';
 import {Theme} from '@astryxdesign/core/theme';
 import {Center} from '@astryxdesign/core/Center';
 import {Spinner} from '@astryxdesign/core/Spinner';
+import {CrashBoundary} from './CrashScreen';
 import {DEFAULT_THEME, loadLook, loadedLook} from './looks';
 import {UpdateNotice} from './UpdateNotice';
 import {ProfileGate} from './ProfileGate';
@@ -103,18 +104,20 @@ if (root) {
     <StrictMode>
       <InternationalizationProvider locale={ASTRYX_LOCALE} messages={ASTRYX_MESSAGES}>
         <ThemedRoot>
-          <ProfileGate>
-            {() => (
-              <Suspense
-                fallback={
-                  <Center minHeight="100dvh">
-                    <Spinner size="xl" label={tx('Açılıyor…')} />
-                  </Center>
-                }>
-                <Screen />
-              </Suspense>
-            )}
-          </ProfileGate>
+          <CrashBoundary>
+            <ProfileGate>
+              {() => (
+                <Suspense
+                  fallback={
+                    <Center minHeight="100dvh">
+                      <Spinner size="xl" label={tx('Açılıyor…')} />
+                    </Center>
+                  }>
+                  <Screen />
+                </Suspense>
+              )}
+            </ProfileGate>
+          </CrashBoundary>
           <UpdateNotice />
         </ThemedRoot>
       </InternationalizationProvider>

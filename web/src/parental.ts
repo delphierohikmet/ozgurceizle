@@ -13,6 +13,7 @@ import {backgroundTurn} from './background';
 import {metaOf} from './meta';
 import {activeProfile} from './profiles';
 import {todaySeconds} from './stats';
+import {parseRecord} from './storage';
 import {fetchDetails} from './tmdbData';
 import {tx} from './tx';
 
@@ -48,12 +49,7 @@ export function certAge(cert: string | null | undefined): number | null {
 type Store = Record<string, number>;
 
 function load(): Store {
-  try {
-    const raw = window.localStorage.getItem(CERT_KEY);
-    return raw ? (JSON.parse(raw) as Store) : {};
-  } catch {
-    return {};
-  }
+  return parseRecord(window.localStorage.getItem(CERT_KEY), 'number');
 }
 
 let store: Store = typeof window === 'undefined' ? {} : load();

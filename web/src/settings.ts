@@ -184,7 +184,7 @@ export function updateSettings(patch: Partial<Settings>) {
     const own = Object.fromEntries(PROFILE_FIELDS.map(field => [field, current[field]]));
     saveLocal(profileKey, JSON.stringify(own));
     // Ek profilin kişisel alanları cihaz geneli kayda (ana profilin gördüğüne) yazılmaz.
-    const previous = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
+    const previous = (JSON.parse(window.localStorage.getItem(KEY) ?? '{}') ?? {}) as Partial<Settings>;
     const shared: Settings = {...current};
     if (profileKey !== PROFILE_KEY) {
       for (const field of PROFILE_FIELDS) Object.assign(shared, {[field]: previous[field] ?? DEFAULTS[field]});

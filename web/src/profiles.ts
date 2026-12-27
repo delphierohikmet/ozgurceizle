@@ -105,7 +105,8 @@ function defaults(): Profile[] {
 
 let profiles: Profile[] = (() => {
   const saved = read<Profile[]>(local, PROFILES_KEY);
-  return Array.isArray(saved) && saved.some(p => p.id === MAIN_PROFILE_ID) ? saved : defaults();
+  const valid = Array.isArray(saved) ? saved.filter(p => typeof p?.id === 'string' && typeof p.name === 'string') : [];
+  return valid.some(p => p.id === MAIN_PROFILE_ID) ? valid : defaults();
 })();
 const PICKER_KEY = 'ozgurceizle.profilePicker';
 

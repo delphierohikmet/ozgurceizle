@@ -23,7 +23,7 @@ function read(): LogEntry[] {
   try {
     const raw = window.localStorage.getItem(KEY);
     const value: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(value) ? (value as LogEntry[]) : [];
+    return Array.isArray(value) ? (value as LogEntry[]).filter(e => typeof e?.message === 'string') : [];
   } catch {
     return [];
   }

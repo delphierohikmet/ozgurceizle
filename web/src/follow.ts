@@ -10,6 +10,7 @@ import type {EpisodeItem, MediaItem} from './api';
 import {historyEntries, historyKey, useHistoryKeys} from './history';
 import {readStorage, writeStorage} from './player/playerUtils';
 import {proxySession, toSession} from './proxyUrl';
+import {parseRecord} from './storage';
 
 const STORAGE_KEY = 'ozgurceizle.follow.v1';
 /** A series is checked again at most this often. */
@@ -35,8 +36,7 @@ type Store = Record<string, FollowState>;
 let store: Store = readStorage<Store>(
   STORAGE_KEY,
   raw => {
-    const v: unknown = JSON.parse(raw);
-    return v && typeof v === 'object' ? (v as Store) : undefined;
+    return parseRecord<FollowState>(raw, 'object', s => typeof s.item?.title === 'string');
   },
   {},
 );

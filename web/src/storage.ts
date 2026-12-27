@@ -34,3 +34,31 @@ export function saveLocal(key: string, value: string): boolean {
   }
   return false;
 }
+
+type Shape = 'object' | 'array' | 'string' | 'number';
+
+function hasShape(value: unknown, shape: Shape): boolean {
+  if (shape === 'array') return Array.isArray(value);
+  if (shape === 'object') return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === shape;
+}
+
+/** `value` içindeki, `shape`e uyan kayıtlar; `value` nesne değilse boş nesne. */
+export function recordOf<T>(value: unknown, shape: Shape, isValid: (value: T) => boolean = () => true): Record<string, T> {
+  if (!hasShape(value, 'object')) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, T>).filter(([, entry]) => hasShape(entry, shape) && isValid(entry)),
+  );
+}
+
+/**
+ * Kayıttaki `anahtar → değer` nesnesini okur; uymayan değerler atılır. Bozuk ya da
+ * başka türden bir kayıt boş nesne verir: uygulama her durumda açılır.
+ */
+export function parseRecord<T>(raw: string | null, shape: Shape, isValid?: (value: T) => boolean): Record<string, T> {
+  try {
+    return recordOf(JSON.parse(raw || '{}'), shape, isValid);
+  } catch {
+    return {};
+  }
+}

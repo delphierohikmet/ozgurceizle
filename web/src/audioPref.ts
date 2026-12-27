@@ -5,7 +5,7 @@
  */
 import type {StreamResult, StreamVariant} from './api';
 import {scopedKey} from './profiles';
-import {saveLocal} from './storage';
+import {parseRecord, saveLocal} from './storage';
 import {getSettings} from './settings';
 
 export type AudioKind = 'Dublaj' | 'Altyazılı';
@@ -19,12 +19,7 @@ export function audioKindOf(label: string): AudioKind | null {
 }
 
 function readMap(): Record<string, AudioKind> {
-  try {
-    const raw = window.localStorage.getItem(scopedKey(KEY));
-    return raw ? (JSON.parse(raw) as Record<string, AudioKind>) : {};
-  } catch {
-    return {};
-  }
+  return parseRecord(window.localStorage.getItem(scopedKey(KEY)), 'string');
 }
 
 /** Dizide seçilen ses türünü hatırlar. */
