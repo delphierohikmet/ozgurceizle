@@ -1108,6 +1108,7 @@ export const EN: Dictionary = {
   'Altyazı yok': 'No subtitles',
   'Şu an açık': 'Now open',
   'Kanal listesini kapat': 'Close channel list',
+  'Bu adla kanal bulunamadı': 'No channel with that name',
   'Bu grupta kanal yok': 'No channels in this group',
   'Bölümleri kapat': 'Close episodes',
   'Bölüm yükleniyor': 'Loading episode',

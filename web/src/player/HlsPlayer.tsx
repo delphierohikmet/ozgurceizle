@@ -7,12 +7,14 @@ import {
 } from 'react';
 import type { CSSProperties } from 'react';
 import type Hls from 'hls.js';
+import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { Slider } from '@astryxdesign/core/Slider';
 import { useToast } from '@astryxdesign/core/Toast';
 import {
-  ArrowLeft, ArrowsIn, ArrowsOut, Broadcast, Camera, ClosedCaptioning, GearSix, Pause, PictureInPicture,
-  Play, Playlist, SkipBack, SkipForward, SlidersHorizontal, SpeakerHigh, SpeakerLow, SpeakerSlash, X,
+  ArrowLeft, ArrowsIn, ArrowsOut, ArrowsVertical, Broadcast, Camera, ClosedCaptioning, FrameCorners, Gauge, GearSix, MonitorPlay,
+  Palette, Pause, PictureInPicture, Play, Playlist, Rectangle, Repeat, SkipBack, SkipForward, SlidersHorizontal, SpeakerHigh,
+  SpeakerLow, SpeakerSlash, TextAa, Timer, X,
 } from '@phosphor-icons/react';
 import type { AudioTrackInfo, Episode, HlsPlayerProps, PlayerHandle, SubtitleTrack } from './player.types.ts';
 import PlayerTimeline from './PlayerTimeline.tsx';
@@ -1295,7 +1297,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
 
   const audioTracks = availableAudioTracks.length ? availableAudioTracks : [];
   const subtitleSection = useMemo<SettingsSection>(() => ({
-    id: 'subtitle', label: tx('Altyazı'), value: String(selectedSubtitle),
+    id: 'subtitle', label: tx('Altyazı'), icon: <Icon icon={ClosedCaptioning} />, value: String(selectedSubtitle),
     options: [
       { value: '-1', label: tx('Kapalı') },
       ...subtitleTracks.map((track, index) => ({ value: String(index), label: languageLabel(track.label) })),
@@ -1311,7 +1313,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     },
   }), [chooseSubtitle, selectedSubtitle, subtitleTracks, onFindSubtitle, isFindingSubtitle, findOnlineSubtitle]);
   const audioSection = useMemo<SettingsSection | null>(() => (audioTracks.length > 1 ? {
-    id: 'audio', label: tx('Ses / dublaj'), value: String(selectedAudio),
+    id: 'audio', label: tx('Ses / dublaj'), icon: <Icon icon={SpeakerHigh} />, value: String(selectedAudio),
     options: audioTracks.map((track, index) => ({ value: String(index), label: languageLabel(track.label || track.name || track.lang) })),
     onChange: (value) => selectAudio(Number(value)),
   } : null), [audioTracks, selectAudio, selectedAudio]);
@@ -1325,7 +1327,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     const sections: SettingsSection[] = [...(extraSections ?? [])];
     if (qualityLevels.length > 1) {
       sections.push({
-        id: 'quality', label: tx('Kalite'), value: String(selectedQuality),
+        id: 'quality', label: tx('Kalite'), icon: <Icon icon={MonitorPlay} />, value: String(selectedQuality),
         options: [{ value: '-1', label: tx('Otomatik') }, ...[...qualityLevels].reverse().map((level) => ({ value: String(level.index), label: level.label }))],
         onChange: (value) => selectQuality(Number(value)),
       });
@@ -1333,18 +1335,18 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     sections.push(subtitleSection);
     if (audioSection) sections.push(audioSection);
     sections.push({
-      id: 'fit', label: tx('Görüntü'), value: settings.videoFit,
+      id: 'fit', label: tx('Görüntü'), icon: <Icon icon={FrameCorners} />, value: settings.videoFit,
       options: VIDEO_FIT_OPTIONS,
       onChange: (value) => updateSettings({ videoFit: value as VideoFit }),
     });
     if (!cinemaMode) {
       sections.push({
-        id: 'speed', label: tx('Oynatma hızı'), value: String(playbackRate),
+        id: 'speed', label: tx('Oynatma hızı'), icon: <Icon icon={Gauge} />, value: String(playbackRate),
         options: PLAYBACK_RATES.map((rate) => ({ value: String(rate), label: rateLabel(rate) })),
         onChange: (value) => changePlaybackRate(Number(value)),
       });
       sections.push({
-        id: 'ab', label: tx('A-B tekrar (B)'),
+        id: 'ab', label: tx('A-B tekrar (B)'), icon: <Icon icon={Repeat} />,
         value: '',
         options: [
           { value: 'a', label: tx('A noktası: şimdi'), description: loop.a != null ? tx('Şu an {0}', formatTime(loop.a)) : tx('Döngünün başı') },
@@ -1358,7 +1360,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
       const set = (patch: Partial<SubtitleStyle>) => setSubtitleStyle((style) => ({ ...style, ...patch }));
       sections.push(
         {
-          id: 'sub-delay', label: tx('Altyazı zamanlaması (G / H)'), value: String(subtitleDelay),
+          id: 'sub-delay', label: tx('Altyazı zamanlaması (G / H)'), icon: <Icon icon={Timer} />, value: String(subtitleDelay),
           // G / H ile 0,1'er ayarlanan ara değer de listede görünsün.
           options: [...new Set([-5, -3, -2, -1, -0.5, 0, 0.5, 1, 2, 3, 5, subtitleDelay])].sort((a, b) => a - b).map((sec) => ({
             value: String(sec),
@@ -1368,22 +1370,22 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
           onChange: (value) => setSubtitleDelay(Number(value)),
         },
         {
-          id: 'sub-size', label: tx('Altyazı boyutu'), value: String(subtitleStyle.size),
+          id: 'sub-size', label: tx('Altyazı boyutu'), icon: <Icon icon={TextAa} />, value: String(subtitleStyle.size),
           options: [[85, tx('Küçük')], [100, 'Normal'], [125, tx('Büyük')], [150, tx('Çok büyük')]].map(([value, label]) => ({ value: String(value), label: String(label) })),
           onChange: (value) => set({ size: Number(value) }),
         },
         {
-          id: 'sub-bg', label: tx('Altyazı arka planı'), value: String(subtitleStyle.background),
+          id: 'sub-bg', label: tx('Altyazı arka planı'), icon: <Icon icon={Rectangle} />, value: String(subtitleStyle.background),
           options: [[0, tx('Yok')], [35, tx('Hafif')], [62, tx('Koyu')], [85, tx('Çok koyu')]].map(([value, label]) => ({ value: String(value), label: String(label) })),
           onChange: (value) => set({ background: Number(value) }),
         },
         {
-          id: 'sub-position', label: tx('Altyazı konumu'), value: String(subtitleStyle.position),
+          id: 'sub-position', label: tx('Altyazı konumu'), icon: <Icon icon={ArrowsVertical} />, value: String(subtitleStyle.position),
           options: [[4, tx('En alt')], [10, tx('Alt')], [18, tx('Orta')], [28, tx('Üst')], [42, tx('Daha üst')], [60, tx('Ekranın üstü')]].map(([value, label]) => ({ value: String(value), label: String(label) })),
           onChange: (value) => set({ position: Number(value) }),
         },
         {
-          id: 'sub-color', label: tx('Altyazı rengi'), value: `${subtitleStyle.color}:${subtitleStyle.bold ? 'b' : 'n'}`,
+          id: 'sub-color', label: tx('Altyazı rengi'), icon: <Icon icon={Palette} />, value: `${subtitleStyle.color}:${subtitleStyle.bold ? 'b' : 'n'}`,
           options: Object.entries(SUBTITLE_COLORS).flatMap(([key, color]) => [
             { value: `${key}:b`, label: tx('{0} · kalın', color.label) },
             { value: `${key}:n`, label: color.label },

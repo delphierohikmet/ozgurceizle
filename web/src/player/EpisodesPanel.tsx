@@ -9,6 +9,7 @@ import {tmdbImage} from '../artwork';
 import {episodeKey, useHistoryEntry} from '../history';
 import {useTmdbSeason} from '../tmdbData';
 import {tx} from '../tx';
+import {moveRow, moveTab} from './panelKeys';
 import styles from './episodes.module.css';
 
 /**
@@ -80,19 +81,7 @@ export function EpisodesPanel({
           className={styles.seasons}
           role="tablist"
           aria-label={tx('Sezon')}
-          // Sezon sekmesindeyken ←/→ önceki / sonraki sezona geçer (WAI-ARIA sekme düzeni).
-          onKeyDown={event => {
-            // TV gezinmesi oku zaten işlediyse (defaultPrevented) karışma.
-            if (event.defaultPrevented || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-            const index = seasons.indexOf(season);
-            const nextSeason = seasons[index + (event.key === 'ArrowRight' ? 1 : -1)];
-            if (nextSeason === undefined) return;
-            event.preventDefault();
-            event.stopPropagation();
-            setSeason(nextSeason);
-            const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-            tabs[seasons.indexOf(nextSeason)]?.focus();
-          }}>
+          onKeyDown={moveTab}>
           {seasons.map(s => (
             <button
               key={s}
@@ -106,7 +95,7 @@ export function EpisodesPanel({
           ))}
         </div>
       )}
-      <div ref={listRef} className={styles.list}>
+      <div ref={listRef} className={styles.list} onKeyDown={moveRow}>
         {rows.map(episode => {
           const info = metaByEpisode.get(episode.episode) ?? null;
           const image = tmdbImage(info?.stillPath, 'w300');

@@ -6,7 +6,7 @@
  * denetimi yarım dakika sürebilir). Kullanıcı listelerindeki kanal kimlikleri
  * `listeId:tvg-id` biçimindedir; yenilemede değişmez, favoriler korunur.
  */
-import {useEffect, useState, useSyncExternalStore} from 'react';
+import {useEffect, useSyncExternalStore} from 'react';
 
 import {api, errorText} from './api';
 import type {LiveChannel, Programme, XtreamAccount} from './api';
@@ -177,15 +177,25 @@ export function useEpgErrors(): Record<string, string> {
   return epgErrors;
 }
 
-/** A clock that ticks every half minute (progress bars, "şimdi"). */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now() / 1000);
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now() / 1000), 30_000);
-    return () => window.clearInterval(t);
-  }, []);
-  return now;
+/* Yarım dakikada bir ilerleyen tek saat: yüzlerce kanal satırı ayrı ayrı zamanlayıcı kurmaz. */
+let clock = Date.now() / 1000;
+let clockTimer = 0;
+const clockListeners = new Set<() => void>();
+function subscribeClock(fn: () => void) {
+  if (clockListeners.size === 0) {
+    clock = Date.now() / 1000;
+    clockTimer = window.setInterval(() => {
+      clock = Date.now() / 1000;
+      clockListeners.forEach(tick => tick());
+    }, 30_000);
+  }
+  clockListeners.add(fn);
+  return () => {
+    clockListeners.delete(fn);
+    if (clockListeners.size === 0) window.clearInterval(clockTimer);
+  };
 }
+const useNow = () => useSyncExternalStore(subscribeClock, () => clock);
 
 export interface NowNext {
   now: Programme | null;

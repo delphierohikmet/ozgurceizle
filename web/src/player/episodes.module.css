@@ -27,6 +27,10 @@
   flex: none;
 }
 
+.search {
+  padding: 0 var(--spacing-4) var(--spacing-2);
+}
+
 .seasons {
   display: flex;
   gap: var(--spacing-1);

@@ -1,15 +1,20 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Icon} from '@astryxdesign/core/Icon';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {Broadcast, X} from '@phosphor-icons/react';
 
 import type {LiveChannel} from '../api';
 import {clockLabel, useNowNext} from '../liveChannels';
+import {fold} from '../robot';
 import {tx} from '../tx';
+import {moveRow, moveTab} from './panelKeys';
 import styles from './episodes.module.css';
 
 /** Çok büyük listelerde bir grupta en çok bu kadar satır çizilir. */
 const MAX_ROWS = 400;
+/** Kısa listede arama kutusu yer kaplamasın. */
+const SEARCH_FROM = 15;
 /** Son seçilen kanal grubu; panel yeniden açılınca aynı grupla başlar. */
 const GROUP_KEY = 'ozgurce.player.channelGroup';
 
@@ -94,14 +99,23 @@ export function ChannelsPanel({
   }, []);
   // Hatırlanan grup bu listede yoksa (başka liste / kaynak) tümü gösterilir.
   const activeGroup = groups.length > 1 && groups.includes(group) ? group : 'all';
-  const rows = useMemo(
-    () =>
-      channels
-        .map((channel, index) => ({channel, number: index + 1}))
-        .filter(row => activeGroup === 'all' || row.channel.group === activeGroup)
-        .slice(0, MAX_ROWS),
-    [channels, activeGroup],
-  );
+  const [query, setQuery] = useState('');
+  const needle = fold(query.trim());
+  const rows = useMemo(() => {
+    // Ararken gruba bakılmaz: kanalın hangi grupta olduğunu bilmek gerekmesin.
+    const found = channels
+      .map((channel, index) => ({channel, number: index + 1}))
+      .filter(({channel, number}) =>
+        needle
+          ? fold(channel.name).includes(needle) || String(channel.chno ?? number) === needle
+          : activeGroup === 'all' || channel.group === activeGroup,
+      );
+    if (found.length <= MAX_ROWS) return found;
+    // Açık kanal kesilen kısımda kalmasın: pencere onun çevresinden alınır.
+    const at = current ? found.findIndex(({channel}) => channel.id === current.id && channel.url === current.url) : -1;
+    const start = Math.min(Math.max(0, at - MAX_ROWS / 2), found.length - MAX_ROWS);
+    return found.slice(start, start + MAX_ROWS);
+  }, [channels, activeGroup, needle, current]);
 
   const currentRow = useRef<HTMLButtonElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -122,11 +136,12 @@ export function ChannelsPanel({
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      onClose();
+      if (query) setQuery('');
+      else onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, [onClose, query]);
 
   return (
     <div className={styles.panel} role="dialog" aria-label={tx('Kanallar')}>
@@ -134,8 +149,24 @@ export function ChannelsPanel({
         <strong>{tx('Kanallar')}</strong>
         <IconButton label={tx('Kanal listesini kapat')} tooltip={tx('Kapat (Esc)')} variant="ghost" icon={<Icon icon={X} />} onClick={onClose} />
       </div>
-      {groups.length > 1 && (
-        <div className={styles.seasons} role="tablist" aria-label={tx('Grup')}>
+      {channels.length > SEARCH_FROM && (
+        <div className={styles.search}>
+          <TextInput
+            type="search"
+            size="sm"
+            label={tx('Kanal ara')}
+            isLabelHidden
+            placeholder={tx('Kanal ara')}
+            startIcon="search"
+            hasClear
+            value={query}
+            onChange={setQuery}
+            onEnter={() => rows[0] && selectRow(rows[0].channel, false)}
+          />
+        </div>
+      )}
+      {groups.length > 1 && !needle && (
+        <div className={styles.seasons} role="tablist" aria-label={tx('Grup')} onKeyDown={moveTab}>
           {['all', ...groups].map(g => (
             <button key={g} type="button" role="tab" className={styles.season} aria-selected={g === activeGroup} onClick={() => setGroup(g)}>
               {g === 'all' ? tx('Tümü') : tx(g)}
@@ -143,8 +174,8 @@ export function ChannelsPanel({
           ))}
         </div>
       )}
-      <div ref={listRef} className={styles.list}>
-        {rows.length === 0 && <span className={styles.overview}>{tx('Bu grupta kanal yok')}</span>}
+      <div ref={listRef} className={styles.list} onKeyDown={moveRow}>
+        {rows.length === 0 && <span className={styles.overview}>{needle ? tx('Bu adla kanal bulunamadı') : tx('Bu grupta kanal yok')}</span>}
         {rows.map(({channel, number}) => {
           const isCurrent = Boolean(current && channel.id === current.id && channel.url === current.url);
           return (

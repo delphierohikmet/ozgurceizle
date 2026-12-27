@@ -51,7 +51,7 @@ import {SLEEP_MINUTES, getSleepTimer, setSleepTimer, useSleepTimer} from './slee
 import {getSettings} from './settings';
 import {createScrobbler} from './trakt';
 import {clearDiscordPresence, updateDiscordPresence} from './discordPresence';
-import {formatTime} from './player/playerUtils';
+import {formatTime, isTypingTarget} from './player/playerUtils';
 import {isAndroid} from './tv';
 import {isTauriRuntime} from './webApi';
 import {DownloadChoiceDialog} from './DownloadChoiceDialog';
@@ -1312,14 +1312,15 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
   // Escape leaves fullscreen first, then closes the player.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !isFullscreen) return;
+      // Açık menü ya da yan panel varsa Esc önce onu kapatır, tam ekran sürer.
+      if (e.key !== 'Escape' || !isFullscreen || isEpisodesOpen || isChannelsOpen || isTypingTarget(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
       void toggleFullscreen();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [isFullscreen, toggleFullscreen]);
+  }, [isFullscreen, toggleFullscreen, isEpisodesOpen, isChannelsOpen]);
 
   const selectEpisode = useCallback(
     (ep: Episode) => {
