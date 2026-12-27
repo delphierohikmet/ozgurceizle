@@ -9,7 +9,7 @@ import {Spinner} from '@astryxdesign/core/Spinner';
 import {Center} from '@astryxdesign/core/Center';
 
 import {errorText} from './api';
-import {remoteStart, remoteStatus} from './remoteControl';
+import {remotePageUrl, remoteStart, remoteStatus} from './remoteControl';
 import type {RemoteInfo} from './remoteControl';
 import {QrCodeSvg} from './TransferDialog';
 import {isTauriRuntime} from './webApi';
@@ -82,7 +82,7 @@ export function PhoneRemoteDialog({onClose}: {onClose: () => void}) {
               </Center>
             ) : (
               <HStack gap={6} vAlign="center" wrap="wrap">
-                <QrCodeSvg value={info.url} size={220} label={tx('Telefon kumandası: {0}', info.address)} />
+                <QrCodeSvg value={remotePageUrl(info)} size={220} label={tx('Telefon kumandası: {0}', info.address)} />
                 <StackItem size="fill">
                   <VStack gap={3}>
                     <Text type="large">

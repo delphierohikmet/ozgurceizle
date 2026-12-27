@@ -439,11 +439,15 @@ async fn cast_status() -> cast::CastStatus {
 
 /// TV page: opens the LAN door and returns the address to open on the TV.
 #[tauri::command]
-async fn tv_page_start(state: State<'_, AppState>, code: String) -> Result<String, String> {
+async fn tv_page_start(
+    state: State<'_, AppState>,
+    code: String,
+    lang: Option<String>,
+) -> Result<String, String> {
     if code.len() < 4 || !code.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err("geçersiz TV kodu".into());
     }
-    tvpage::set_code(Some(&code)).await;
+    tvpage::set_code(Some(&code), lang.as_deref() == Some("en")).await;
     let (base, _) = state.proxy.lan_door().await?;
     Ok(format!("{base}/tv/{code}"))
 }
@@ -451,7 +455,7 @@ async fn tv_page_start(state: State<'_, AppState>, code: String) -> Result<Strin
 /// TV page off: its address stops working.
 #[tauri::command]
 async fn tv_page_stop() {
-    tvpage::set_code(None).await
+    tvpage::set_code(None, false).await
 }
 
 #[tauri::command]

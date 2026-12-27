@@ -9,7 +9,9 @@
 import {useEffect, useSyncExternalStore} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 
+import {errorText} from './api';
 import {readStorage, writeStorage} from './player/playerUtils';
+import {uiLocale} from './tx';
 
 export interface CastDevice {
   id: string;
@@ -185,9 +187,9 @@ export async function setTvPageEnabled(enabled: boolean): Promise<void> {
     return;
   }
   try {
-    publishTv({url: await invoke<string>('tv_page_start', {code: tvSettings.code}), error: null});
+    publishTv({url: await invoke<string>('tv_page_start', {code: tvSettings.code, lang: uiLocale() === 'tr-TR' ? 'tr' : 'en'}), error: null});
   } catch (err) {
-    publishTv({error: String(err)});
+    publishTv({error: errorText(err)});
   }
 }
 

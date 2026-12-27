@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="referrer" content="no-referrer">
+<title>Özgürce İzle kumandası</title>
+<style>
+  :root { color-scheme: dark; --bg: #0b0b0c; --card: #18181a; --raised: #2a2a2d; --border: #3a3a3f; --text: #f4f4f5; --muted: #a9a9b2; --accent: #a3f635; --on-accent: #111; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 30rem; background: var(--bg); color: var(--text); font: 1rem/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 1rem max(1rem, env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: .75rem; margin-bottom: .75rem; }
+  h1 { font-size: 1.15rem; margin: 0; flex: 1; }
+  h2 { font-size: .9rem; font-weight: 600; color: var(--muted); margin: 0 0 .6rem; }
+  #status { font-size: .85rem; color: var(--muted); text-align: end; }
+  #status[data-kind=ok] { color: var(--accent); }
+  #status[data-kind=bad] { color: #ff9b9b; }
+  section { background: var(--card); border-radius: 1rem; padding: .9rem; margin-bottom: .75rem; }
+  button { min-height: 3rem; background: var(--raised); color: var(--text); border: 0; border-radius: .8rem; padding: .7rem; font: inherit; font-weight: 600; cursor: pointer;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button:active { background: var(--border); }
+  button.primary { background: var(--accent); color: var(--on-accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  input[type=text], input[type=search] { width: 100%; min-height: 3rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: .8rem; padding: .6rem .8rem; font: inherit; }
+  input[type=range] { width: 100%; height: 2rem; accent-color: var(--accent); }
+  label { display: block; font-size: .9rem; color: var(--muted); margin-bottom: .4rem; }
+  .row { display: flex; gap: .5rem; }
+  .row button { flex: none; padding-inline: 1.1rem; }
+  .two, .three { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin-top: .7rem; }
+  .three { grid-template-columns: repeat(3, 1fr); }
+  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 4.2rem); gap: .5rem; max-width: 17rem; margin: 0 auto; }
+  .dpad button { font-size: 1.4rem; padding: 0; }
+  .dpad [data-key=up] { grid-area: 1 / 2; } .dpad [data-key=left] { grid-area: 2 / 1; } .dpad [data-key=ok] { grid-area: 2 / 2; border-radius: 50%; font-size: 1.1rem; }
+  .dpad [data-key=right] { grid-area: 2 / 3; } .dpad [data-key=down] { grid-area: 3 / 2; }
+  #pad { height: 13rem; border-radius: .8rem; background: var(--bg); border: 1px solid var(--border); touch-action: none; user-select: none; -webkit-user-select: none;
+    display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: .9rem; text-align: center; padding: 1rem; }
+  #pad.on { border-color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <header><h1 data-t="title">Özgürce İzle kumandası</h1><div id="status" role="status"></div></header>
+  <main>
+    <section id="pinCard">
+      <label for="pin" data-t="pin">Ekrandaki 6 haneli PIN</label>
+      <input id="pin" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="123456">
+    </section>
+    <section>
+      <h2 data-t="remote">Kumanda</h2>
+      <div class="dpad">
+        <button type="button" data-key="up" data-repeat data-a="up">▲</button>
+        <button type="button" data-key="left" data-repeat data-a="left">◀</button>
+        <button type="button" data-key="ok" class="primary">OK</button>
+        <button type="button" data-key="right" data-repeat data-a="right">▶</button>
+        <button type="button" data-key="down" data-repeat data-a="down">▼</button>
+      </div>
+      <div class="two">
+        <button type="button" data-key="back" data-t="back">Geri</button>
+        <button type="button" data-key="playpause" data-t="playpause">Oynat / Duraklat</button>
+        <button type="button" data-seek="-10" data-repeat data-t="rewind">10 sn geri</button>
+        <button type="button" data-seek="10" data-repeat data-t="forward">10 sn ileri</button>
+      </div>
+      <div style="margin-top:.8rem">
+        <label for="vol"><span data-t="volume">Ses</span>: <span id="volVal">100</span>%</label>
+        <input id="vol" type="range" min="0" max="100" step="5" value="100">
+      </div>
+    </section>
+    <section>
+      <label for="q" data-t="search">Ekranda ara</label>
+      <form id="searchForm" class="row">
+        <input id="q" type="search" enterkeyhint="search" autocomplete="off" data-p="searchHint" placeholder="Film ya da dizi adı">
+        <button class="primary" data-t="go">Ara</button>
+      </form>
+    </section>
+    <section>
+      <h2 data-t="mouse">Fare</h2>
+      <div id="pad" data-t="padHint">Parmağını kaydır: imleç · Dokun: tık · İki parmak: kaydırma</div>
+      <div class="two">
+        <button type="button" data-mouse="click" data-t="click">Sol tık</button>
+        <button type="button" data-mouse="rightclick" data-t="rightclick">Sağ tık</button>
+      </div>
+    </section>
+    <section>
+      <label for="kb" data-t="keyboard">Klavye</label>
+      <input id="kb" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-p="keyboardHint" placeholder="Buraya yaz, ekranda yazılsın…">
+      <div class="three">
+        <button type="button" data-key="backspace" data-repeat data-t="delete">Sil</button>
+        <button type="button" id="clear" data-t="clear">Temizle</button>
+        <button type="button" data-key="enter" class="primary">Enter</button>
+      </div>
+    </section>
+  </main>
+<script>
+const TR = {up: 'Yukarı', left: 'Sola', right: 'Sağa', down: 'Aşağı', connecting: 'Bağlanıyor…', connected: 'Bağlı', wrongPin: 'PIN hatalı', needPin: 'PIN gir',
+  locked: 'Çok fazla yanlış PIN denendi; 5 dakika sonra yeniden dene', offline: 'Bağlantı yok', failed: 'Komut iletilemedi'};
+const EN = {title: 'Özgürce İzle remote', pin: '6-digit PIN on the screen', remote: 'Remote', back: 'Back', playpause: 'Play / Pause', rewind: 'Back 10 s', forward: 'Forward 10 s',
+  volume: 'Volume', search: 'Search on the screen', searchHint: 'Film or series name', go: 'Search', mouse: 'Mouse', padHint: 'Slide: pointer · Tap: click · Two fingers: scroll',
+  click: 'Left click', rightclick: 'Right click', keyboard: 'Keyboard', keyboardHint: 'Type here, it appears on the screen…', delete: 'Delete', clear: 'Clear',
+  up: 'Up', left: 'Left', right: 'Right', down: 'Down', connecting: 'Connecting…', connected: 'Connected', wrongPin: 'Wrong PIN', needPin: 'Enter the PIN',
+  locked: 'Too many wrong PINs; try again in 5 minutes', offline: 'No connection', failed: 'Command not sent'};
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+// Uygulamanın dili QR koddaki adresle gelir; adres elle yazıldıysa telefonun diline bakılır.
+const lang = params.get('lang') || (/^tr/i.test(navigator.language || 'tr') ? 'tr' : 'en');
+const isEnglish = lang !== 'tr';
+const t = key => (isEnglish ? EN : TR)[key];
+if (isEnglish) {
+  document.documentElement.lang = 'en';
+  document.title = EN.title;
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = EN[el.dataset.t]; });
+  document.querySelectorAll('[data-p]').forEach(el => { el.placeholder = EN[el.dataset.p]; });
+}
+document.querySelectorAll('[data-a]').forEach(el => el.setAttribute('aria-label', t(el.dataset.a)));
+
+const pinEl = $('pin');
+const store = { get: () => { try { return sessionStorage.getItem('pin') || ''; } catch { return ''; } }, set: v => { try { sessionStorage.setItem('pin', v); } catch {} } };
+pinEl.value = params.get('pin') || store.get();
+// PIN adres çubuğunda ve tarayıcı geçmişinde kalmasın.
+if (params.get('pin')) {
+  store.set(params.get('pin'));
+  history.replaceState(null, '', location.pathname + (params.get('lang') ? '?lang=' + encodeURIComponent(lang) : ''));
+}
+
+let connected = false;
+function show(key, kind) {
+  $('status').textContent = t(key);
+  $('status').dataset.kind = kind || '';
+}
+function report(status) {
+  connected = status >= 200 && status < 300;
+  if (connected) show('connected', 'ok');
+  else show(status === 403 ? 'wrongPin' : status === 429 ? 'locked' : 'failed', 'bad');
+  $('pinCard').hidden = connected;
+}
+const pin = () => pinEl.value.trim();
+const headers = () => ({ 'Content-Type': 'application/json', 'X-Pin': pin() });
+async function check() {
+  if (!/^\d{6}$/.test(pin())) { connected = false; $('pinCard').hidden = false; show('needPin'); return; }
+  show('connecting');
+  try {
+    const r = await fetch('/ping', { headers: headers() });
+    if (r.ok) store.set(pin());
+    report(r.status);
+  } catch { connected = false; show('offline', 'bad'); }
+}
+pinEl.addEventListener('input', () => { if (pin().length === 6) check(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+check();
+
+// Komutlar sırayla gider: silme ve yazı karışmasın, imleç adımları sırasını korusun.
+let queue = Promise.resolve(), waiting = 0;
+function post(body) {
+  if (!/^\d{6}$/.test(pin())) { $('pinCard').hidden = false; pinEl.focus(); show('needPin'); return; }
+  waiting++;
+  queue = queue.then(async () => {
+    try {
+      const r = await fetch('/cmd', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+      if (!r.ok || !connected) report(r.status);
+    } catch { connected = false; show('offline', 'bad'); }
+    waiting--;
+  });
+}
+const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
+function press(el) {
+  const d = el.dataset;
+  if (d.key) post({ action: 'key', query: d.key });
+  else if (d.seek) post({ action: 'seek', value: Number(d.seek) });
+  else if (d.mouse) post({ action: 'mouse', query: d.mouse });
+}
+// Oklar, sarma ve silme basılı tutulunca tekrarlar; ağ yavaşsa komutlar birikmez.
+let hold = 0, repeated = false;
+const release = () => { clearInterval(hold); clearTimeout(hold); hold = 0; };
+document.querySelectorAll('[data-key], [data-seek], [data-mouse]').forEach(el => {
+  if ('repeat' in el.dataset) {
+    el.addEventListener('pointerdown', () => {
+      release();
+      repeated = false;
+      hold = setTimeout(() => {
+        hold = setInterval(() => { repeated = true; if (waiting < 2) press(el); }, 130);
+      }, 400);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(name => el.addEventListener(name, release));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  el.addEventListener('click', () => {
+    if (repeated) { repeated = false; return; }
+    buzz(12);
+    press(el);
+  });
+});
+$('vol').addEventListener('input', e => { $('volVal').textContent = e.target.value; });
+$('vol').addEventListener('change', e => post({ action: 'volume', value: Number(e.target.value) }));
+$('searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const query = $('q').value.trim();
+  if (query) { post({ action: 'search', query }); $('q').blur(); }
+});
+
+// Dokunmatik yüzey: hareketler biriktirilip saniyede yaklaşık 30 kez gönderilir.
+const pad = $('pad');
+const SPEED = 1.8;
+let last = null, moved = 0, fingers = 0, acc = { x: 0, y: 0, sx: 0, sy: 0 }, startAt = 0, timer = 0;
+function flush() {
+  timer = 0;
+  if (waiting > 3) { timer = setTimeout(flush, 33); return; }
+  if (acc.x || acc.y) { post({ action: 'mouse', query: 'move', x: Math.round(acc.x), y: Math.round(acc.y) }); acc.x = acc.y = 0; }
+  if (acc.sx || acc.sy) { post({ action: 'mouse', query: 'scroll', x: Math.round(acc.sx), y: Math.round(acc.sy) }); acc.sx = acc.sy = 0; }
+}
+const schedule = () => { if (!timer) timer = setTimeout(flush, 33); };
+function tap(kind) { clearTimeout(timer); flush(); buzz(10); post({ action: 'mouse', query: kind }); }
+function center(touches) {
+  let x = 0, y = 0;
+  for (const p of touches) { x += p.clientX; y += p.clientY; }
+  return { x: x / touches.length, y: y / touches.length };
+}
+pad.addEventListener('touchstart', e => {
+  e.preventDefault();
+  pad.classList.add('on');
+  if (e.touches.length === 1) { moved = 0; fingers = 0; startAt = Date.now(); }
+  fingers = Math.max(fingers, e.touches.length);
+  last = center(e.touches);
+}, { passive: false });
+pad.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const c = center(e.touches), dx = c.x - last.x, dy = c.y - last.y;
+  last = c;
+  moved += Math.abs(dx) + Math.abs(dy);
+  if (e.touches.length >= 2) { acc.sx -= dx * 3; acc.sy -= dy * 3; }
+  else { acc.x += dx * SPEED; acc.y += dy * SPEED; }
+  schedule();
+}, { passive: false });
+pad.addEventListener('touchend', e => {
+  e.preventDefault();
+  if (e.touches.length) { last = center(e.touches); return; }
+  pad.classList.remove('on');
+  if (moved < 8 && Date.now() - startAt < 300) tap(fingers >= 2 ? 'rightclick' : 'click');
+}, { passive: false });
+pad.addEventListener('touchcancel', () => pad.classList.remove('on'));
+// Bilgisayar tarayıcısından fareyle de sürüklenebilir.
+let drag = null;
+pad.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, m: 0 }; });
+addEventListener('mousemove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag = { x: e.clientX, y: e.clientY, m: drag.m + Math.abs(dx) + Math.abs(dy) };
+  acc.x += dx * SPEED; acc.y += dy * SPEED;
+  schedule();
+});
+addEventListener('mouseup', () => { if (drag && drag.m < 4) tap('click'); drag = null; });
+
+// Klavye: alandaki değişikliğin farkı gönderilir (otomatik düzeltme ve Türkçe harfler dahil).
+const kb = $('kb');
+let sent = [];
+kb.addEventListener('input', () => {
+  const now = [...kb.value];
+  let i = 0;
+  while (i < sent.length && i < now.length && sent[i] === now[i]) i++;
+  for (let n = i; n < sent.length; n++) post({ action: 'key', query: 'backspace' });
+  const added = now.slice(i).join('');
+  if (added) post({ action: 'text', query: added });
+  sent = now;
+});
+kb.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); post({ action: 'key', query: 'enter' }); } });
+$('clear').addEventListener('click', () => { kb.value = ''; sent = []; kb.focus(); });
+</script>
+</body>
+</html>
