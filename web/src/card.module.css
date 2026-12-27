@@ -263,3 +263,10 @@
   outline: 2px solid white;
   outline-offset: -2px;
 }
+
+/* Üst menünün kenar boşluğu `max(--spacing-6, 4vw)`; içerik de aynı çizgiden başlar. */
+@media (min-width: 45.01rem) {
+  .page {
+    padding-inline: max(0rem, calc(4vw - var(--spacing-6)));
+  }
+}

@@ -1,4 +1,4 @@
-import {useMemo} from 'react';
+import {useDeferredValue, useMemo, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {Icon} from '@astryxdesign/core/Icon';
@@ -21,25 +21,29 @@ import {tx} from './tx';
  * Arama penceresi: yazarken katalogdaki eşleşmeler anında çıkar, Enter tüm
  * sitelerde arar. Aşağı / yukarı ok kutu ile sonuçlar arasında gezdirir.
  */
-export function SearchDialog({catalog, query, onQueryChange, onSubmit, onPick, onClose}: {
+export function SearchDialog({catalog, initialQuery, onSubmit, onPick, onClose}: {
   catalog: MediaItem[];
-  query: string;
-  onQueryChange: (query: string) => void;
+  /** Son arama; pencere onunla açılır. */
+  initialQuery: string;
   /** Tüm sitelerde ara. */
   onSubmit: (query: string) => void;
   /** Katalogdaki eşleşmeyi aç. */
   onPick: (item: MediaItem) => void;
-  onClose: () => void;
+  /** Kapanırken kutudaki yazı. */
+  onClose: (query: string) => void;
 }) {
+  // Yazılanlar burada durur: her tuşta bütün uygulama yeniden çizilmez.
+  const [query, setQuery] = useState(initialQuery);
+  const settledQuery = useDeferredValue(query);
   const t = useT();
   const recentSearches = useRecentSearches();
   // Katalog başlıkları bir kez katlanır; her tuş vuruşunda yeniden hesaplanmaz.
   const index = useMemo(() => indexCatalog(catalog), [catalog]);
-  const matches = useMemo(() => quickSearch(index, query), [index, query]);
+  const matches = useMemo(() => quickSearch(index, settledQuery), [index, settledQuery]);
   const {listRef, handleKeyDown} = useListFocus({itemSelector: 'input, li button', hasHomeEnd: false});
 
   return (
-    <Dialog isOpen aria-label={t('search.label')} onOpenChange={open => !open && onClose()} width={640} maxHeight="80dvh">
+    <Dialog isOpen aria-label={t('search.label')} onOpenChange={open => !open && onClose(query)} width={640} maxHeight="80dvh">
       <Layout
         content={
           <LayoutContent padding={4}>
@@ -51,7 +55,7 @@ export function SearchDialog({catalog, query, onQueryChange, onSubmit, onPick, o
                 size="lg"
                 placeholder={t('search.placeholder')}
                 value={query}
-                onChange={onQueryChange}
+                onChange={setQuery}
                 onEnter={() => onSubmit(query)}
                 startIcon="search"
                 hasClear

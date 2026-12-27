@@ -94,6 +94,12 @@ const CATALOG: MediaItem[] = [
   }),
 ];
 
+/** Başarım ölçümü: betik `__DEV_CATALOG__` verince katalog bu sayıya kadar uydurma başlıkla büyür. */
+const CATALOG_SIZE = (window as unknown as {__DEV_CATALOG__?: number}).__DEV_CATALOG__ ?? 0;
+for (let k = CATALOG.length; k < CATALOG_SIZE; k++) {
+  CATALOG.push(item(`Deneme ${k}`, String(1950 + (k % 75)), k % 3 ? 'movie' : 'series', (5 + (k % 45) / 10).toFixed(1)));
+}
+
 const ART_COUNT = (window as unknown as {__DEV_ART__?: number}).__DEV_ART__ ?? 0;
 
 /**

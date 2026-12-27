@@ -68,7 +68,9 @@ import {useT} from './i18n';
 import {titleKey} from './titleKey';
 import {fold, ratingOf, yearOf} from './robot';
 import {GENRES, metaOf, useMetaVersion} from './meta';
+import cardStyles from './card.module.css';
 import {MediaGrid} from './MediaGrid';
+import {useStableCallback} from './useStableCallback';
 import {Discover, isAnime, isAnimeOnly, isArchiveItem, isDocumentaryOrArchive} from './Discover';
 import {AppContextMenu} from './ContextMenu';
 import {SeriesDialog} from './SeriesDialog';
@@ -125,7 +127,6 @@ type Section = BrowseSection | `list:${string}`;
 // Bu modül profil seçildikten sonra yüklenir: o profilin kişisel ayarlarını oku.
 reloadSettings();
 
-const SEARCH_DEBOUNCE_MS = 450;
 
 /** Search / grid filters. Dub info is only known once a title's sources are resolved, so the closest filter is "several sources" (usually dub + subtitles). */
 const YEAR_FILTERS = [
@@ -157,7 +158,7 @@ const DURATION_FILTERS = [
   {value: 'long', label: tx('2 saatten uzun')},
 ];
 const LANGUAGE_FILTERS = [
-  {value: 'all', label: tx('Tümü')},
+  {value: 'all', label: tx('Her dil')},
   {value: 'tr', label: tx('Türkçe')},
   {value: 'en', label: tx('İngilizce')},
   {value: 'ko', label: tx('Korece')},
@@ -203,13 +204,11 @@ type Page =
   | {kind: 'title'; ref: TmdbRef; title: string}
   | {kind: 'person'; id: number};
 
-/** Dar ekranlarda içerik kenar boşluğu, telefonda gezinme düzeni değişir. */
-const NARROW_QUERY = '(max-width: 900px)';
+/** Telefonda gezinme düzeni ve içerik kenar boşluğu değişir. */
 const PHONE_QUERY = '(max-width: 45rem)';
 
 export function App() {
   const t = useT();
-  const isNarrow = useMediaQuery(NARROW_QUERY, false);
   const isPhone = useMediaQuery(PHONE_QUERY, false);
   // Sade mod (varsayılan): akış platformu kadar az düğme. Araçlar Gelişmiş modda.
   const {advancedMode: advanced} = useSettings();
@@ -390,15 +389,6 @@ export function App() {
   useEffect(() => setIsEditingList(false), [section]);
   const activeListItems = useMemo(() => (activeList ? listItems(activeList, catalog) : []), [activeList, catalog]);
 
-  // Debounced search as the user types on the results page.
-  useEffect(() => {
-    // Popup açıkken yazarken ağ araması başlatma; popup Enter'da arar.
-    if (isSearchOpen) return;
-    if (query.trim() === activeQuery) return;
-    const t = window.setTimeout(() => void runSearch(query), SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(t);
-  }, [query, activeQuery, runSearch, isSearchOpen]);
-
   const byProvider = useCallback(
     (item: MediaItem) =>
       providerFilter === 'all' ||
@@ -497,6 +487,14 @@ export function App() {
     setIsSearchOpen(false);
     searchFor(text);
   };
+  /** Yazıp vazgeçmek arama başlatmaz; kutuyu boşaltıp kapatmak sonuçları kapatır. */
+  const closeSearch = (draft: string) => {
+    setIsSearchOpen(false);
+    if (query && !draft.trim()) {
+      setQuery('');
+      clearSearch();
+    }
+  };
   const quickPick = (item: MediaItem) => {
     setIsSearchOpen(false);
     openDetail(item);
@@ -542,6 +540,11 @@ export function App() {
   const count = showDiscover ? discoverItems.length : showList ? activeListItems.length : gridItems.length;
   const busy = isLoading || isSearching;
   const refresh = () => (isSearchView ? void runSearch(activeQuery) : void loadPopular(true));
+
+  // Ana sayfa ve ızgara `memo` ile sarılı: pencere açmak ya da aramaya yazmak onları yeniden çizmesin.
+  const stableRefresh = useStableCallback(refresh);
+  const stablePlay = useStableCallback(playOrOpen);
+  const showAll = useStableCallback((target: Section) => goTo(target));
 
   const isSearchVisible = isSearchOpen || query.length > 0;
   const listMenuItems: DropdownMenuOption[] = [
@@ -696,7 +699,7 @@ export function App() {
   );
 
   return (
-    <AppShell contentPadding={isNarrow ? 3 : 6}
+    <AppShell contentPadding={isPhone ? 3 : 6}
       topNav={!player && (
         <Navigation label={t('nav.tools')} onHome={() => goTo('discover')}
           actions={<>
@@ -706,7 +709,8 @@ export function App() {
           </>}>
         </Navigation>
       )}>
-      <VStack gap={6}>
+      {/* Ana sayfa kenarlarını kendisi ayarlar; öteki sayfalar üst menüdeki logoyla hizalanır. */}
+      <VStack gap={6} className={showDiscover ? undefined : cardStyles.page}>
         <CastBar />
         {error && <Banner status="error" title={tx('İçerikler yüklenemedi')} description={error} collapsible={false} />}
         {zs.offlineSince !== null && (
@@ -914,9 +918,9 @@ export function App() {
             isLoading={isLoading}
             busyUrl={busyUrl}
             onOpen={openDetail}
-            onPlay={playOrOpen}
-            onRetry={refresh}
-            onShowAll={target => goTo(target)}
+            onPlay={stablePlay}
+            onRetry={stableRefresh}
+            onShowAll={showAll}
           />
           </>
         ) : (
@@ -939,12 +943,13 @@ export function App() {
               </VStack>
             )}
             <MediaGrid
+              key={`${section}|${activeQuery}`}
               items={gridItems}
               isLoading={isSearchView ? isSearching : isLoading}
               busyUrl={busyUrl}
               query={activeQuery}
               onOpen={openDetail}
-              onRetry={refresh}
+              onRetry={stableRefresh}
             />
           </>
         )}
@@ -954,11 +959,10 @@ export function App() {
       {isSearchOpen && (
         <SearchDialog
           catalog={catalog}
-          query={query}
-          onQueryChange={setQuery}
+          initialQuery={query}
           onSubmit={submitSearch}
           onPick={quickPick}
-          onClose={() => setIsSearchOpen(false)}
+          onClose={closeSearch}
         />
       )}
 

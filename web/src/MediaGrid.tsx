@@ -1,4 +1,4 @@
-import {memo, useEffect, useState} from 'react';
+import {memo, startTransition, useEffect, useState} from 'react';
 import type {MouseEvent} from 'react';
 import {Grid} from '@astryxdesign/core/Grid';
 import {ClickableCard} from '@astryxdesign/core/ClickableCard';
@@ -46,7 +46,10 @@ interface MediaGridProps {
   removeLabel?: string;
 }
 
-export function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, onRemove, removeLabel}: MediaGridProps) {
+/** İlk çizimdeki kart sayısı: ekranı doldurur, bölüm geçişini bekletmez. */
+const FIRST_PAINT = 36;
+
+export const MediaGrid = memo(function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, onRemove, removeLabel}: MediaGridProps) {
   const isPhone = useMediaQuery('(max-width: 45rem)', false);
   const fitsPair = useMediaQuery('(min-width: 22rem)', false);
   const {density} = useSettings();
@@ -55,11 +58,15 @@ export function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, on
     ? 2
     : {minWidth: sizes.gridMin, max: sizes.gridMax};
   const pageSize = isPhone ? 60 : 180;
-  const [visibleLimit, setVisibleLimit] = useState(pageSize);
+  const [visibleLimit, setVisibleLimit] = useState(FIRST_PAINT);
   // Liste gerçekten değişince (yeni arama ya da başka bir liste) sayfalama başa döner.
   // Üst bileşen aynı içerikli yeni bir dizi verdiğinde "Daha fazla göster" ile açılanlar kaybolmasın.
   const listKey = `${query}\u0000${items[0]?.url ?? ''}`;
-  useEffect(() => setVisibleLimit(pageSize), [pageSize, listKey]);
+  useEffect(() => {
+    setVisibleLimit(FIRST_PAINT);
+    // Sayfanın kalanı kesilebilir bir çizimle hemen ardından gelir.
+    startTransition(() => setVisibleLimit(pageSize));
+  }, [pageSize, listKey]);
 
   if (isLoading && items.length === 0) {
     return (
@@ -109,7 +116,7 @@ export function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, on
           ),
         )}
       </Grid>
-      {visibleLimit < items.length && (
+      {visibleLimit >= pageSize && visibleLimit < items.length && (
         <Center>
           <Button
             label={tx('Daha fazla göster ({0})', items.length - visibleLimit > pageSize ? `${pageSize}+` : items.length - visibleLimit)}
@@ -120,7 +127,7 @@ export function MediaGrid({items, isLoading, busyUrl, query, onOpen, onRetry, on
       )}
     </VStack>
   );
-}
+});
 
 export const MediaCard = memo(function MediaCard({
   item,

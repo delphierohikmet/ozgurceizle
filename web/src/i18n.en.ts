@@ -24,6 +24,7 @@ export const EN: Dictionary = {
   '90–120 dk': '90–120 min',
   '2 saatten uzun': 'Over 2 hours',
   'Tümü': 'All',
+  'Her dil': 'Any language',
   'Türkçe': 'Turkish',
   'İngilizce': 'English',
   'Korece': 'Korean',

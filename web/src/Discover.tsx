@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useMemo, useState} from 'react';
+import {Fragment, memo, startTransition, useEffect, useMemo, useState} from 'react';
 import {Card} from '@astryxdesign/core/Card';
 import {Rail} from './Rail';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
@@ -268,7 +268,18 @@ export function buildRails(items: MediaItem[]): Rail[] {
   }
 }
 
-export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, onShowAll}: DiscoverProps) {
+/** Son kurulan katalog rafları: ana sayfaya dönünce aynı katalog için yeniden hesaplanmaz. */
+let lastRails: {items: MediaItem[]; version: string; rails: Rail[]} | null = null;
+
+function cachedRails(items: MediaItem[], version: string): Rail[] {
+  if (lastRails?.items !== items || lastRails.version !== version) lastRails = {items, version, rails: buildRails(items)};
+  return lastRails.rails;
+}
+
+/** İlk çizimde ekrana sığan raf sayısı; kalanlar hemen ardından, dokunuşları bekletmeden eklenir. */
+const FIRST_RAILS = 3;
+
+export const Discover = memo(function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, onShowAll}: DiscoverProps) {
   const continueRail = useContinueRail(items);
   const newEpisodesRail = useNewEpisodesRail(items);
   const [railsRef, CARD_WIDTH] = useRowCardWidth();
@@ -276,8 +287,9 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
   const metaVersion = useMetaVersion();
   // Yerli bilgisi TMDB'den de gelir; eşleşmeler tamamlandıkça şerit dolar.
   const lookupVersion = useTmdbLookupVersion();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const catalogRails = useMemo(() => buildRails(items), [items, metaVersion, lookupVersion]);
+  const catalogRails = useMemo(() => cachedRails(items, `${metaVersion}|${lookupVersion}`), [items, metaVersion, lookupVersion]);
+  const [showAllRails, setShowAllRails] = useState(false);
+  useEffect(() => startTransition(() => setShowAllRails(true)), []);
   // The user's own lists right under "Devam et": on a phone the sidebar with
   // "Listelerim" sits behind the menu button, so they would be easy to miss.
   const lists = useLists();
@@ -402,7 +414,7 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
     <div ref={railsRef} className={featured.length ? cardStyles.overHero : undefined}>
     <VStack gap={8}>
       {top10After < 0 && top10Rail}
-      {rails.map((rail, index) => (
+      {(showAllRails ? rails : rails.slice(0, FIRST_RAILS)).map((rail, index) => (
         <Fragment key={rail.id}>
         {/* Ekran dışındaki raflar çizilmez (content-visibility): kaydırma hafifler. */}
         <div className={cardStyles.rail}>
@@ -466,7 +478,7 @@ export function Discover({items, isLoading, busyUrl, onOpen, onPlay, onRetry, on
     </div>
     </HoverPreviewProvider>
   );
-}
+});
 
 /**
  * Raf kartı genişliği: akış platformlarındaki gibi ekran genişliğine göre
