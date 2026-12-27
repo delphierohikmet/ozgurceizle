@@ -1130,7 +1130,7 @@ export function App() {
           onLiveSelect={player.isLive ? channel => zs.playLive(channel, player.liveList ?? [channel]) : undefined}
           loadingEpisodeUrl={loadingEpisodeUrl}
           onEpisodeSelect={ep => player.series && void playEpisode(player.series, ep, true)}
-          onClose={() => setPlayer(null)}
+          onClose={zs.closePlayer}
         />
         </Suspense>
       )}

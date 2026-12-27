@@ -28,9 +28,10 @@ import { ErrorOverlay, GestureFeedbackView, LoadingOverlay } from './PlayerOverl
 import { useAutoHide } from './useAutoHide.ts';
 import { usePlayerGestures } from './usePlayerGestures.ts';
 import {
-  ARROW_SEEK_STEP, PLAYBACK_RATES, SEEK_STEP, TIME_REPORT_INTERVAL, bufferProfile, clamp, cueAt, finiteOr, formatTime,
+  ARROW_SEEK_STEP, PLAYBACK_RATES, SEEK_STEP, TIME_REPORT_INTERVAL, bufferProfile, clamp, cueAt, decodeSubtitle, finiteOr, formatTime,
   isTypingTarget, languageLabel, needsVideoElementFullscreen, parseWebVTT, rateLabel, readStorage, writeStorage,
 } from './playerUtils.ts';
+import { initialSubtitle, savedVolume, saveSubtitleChoice, saveVolume } from './playerPrefs.ts';
 import type { SubtitleCue } from './playerUtils.ts';
 import { SeekBackward10Icon, SeekForward10Icon } from './SeekIcons.tsx';
 import { isAndroid } from '../tv.ts';
@@ -362,6 +363,8 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
   const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const recoveryRef = useRef({ network: 0, media: 0 });
   const lastSubtitleRef = useRef(0);
+  const loadedUrlRef = useRef<string | undefined>(undefined);
+  const keptTimeRef = useRef(0);
   const statusRef = useRef<Status>('loading');
   const callbacksRef = useRef({ onStateChange, onTimeUpdate, onReady, onSeek, onEnded, onNativeFullscreenChange, onFullscreenToggle, onPlaybackError });
   callbacksRef.current = { onStateChange, onTimeUpdate, onReady, onSeek, onEnded, onNativeFullscreenChange, onFullscreenToggle, onPlaybackError };
@@ -377,8 +380,8 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
   const [started, setStarted] = useState(false);
   // 21:9 ekranlar: siyah bantlı filmleri ekranı dolduracak kadar yakınlaştır (aspectFit.ts).
   const fitStyle = useVideoFitStyle(video, settings.videoFit);
-  const [volume, setVolumeState] = useState(80);
-  const [muted, setMuted] = useState(false);
+  const [volume, setVolumeState] = useState(() => savedVolume().volume);
+  const [muted, setMuted] = useState(() => savedVolume().muted);
   const [qualityLevels, setQualityLevels] = useState<Array<{ index: number; label: string }>>([]);
   const [availableAudioTracks, setAvailableAudioTracks] = useState<AudioTrackInfo[]>([]);
   const [selectedQuality, setSelectedQuality] = useState(-1);
@@ -387,10 +390,11 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
   const selectedSubtitleRef = useRef(selectedSubtitle);
   selectedSubtitleRef.current = selectedSubtitle;
   const [cues, setCues] = useState<SubtitleCue[]>([]);
-  const [subtitleStyle, setSubtitleStyle] = useState<SubtitleStyle>(DEFAULT_SUBTITLE_STYLE);
+  const [subtitleStyle, setSubtitleStyle] = useState<SubtitleStyle>(savedSubtitleStyle);
   /* Altyazı sesle kaymışsa düzeltmek için (saniye); her yayın için ayrı, kaydedilmez. */
   const [subtitleDelay, setSubtitleDelay] = useState(0);
-  const [playbackRate, setPlaybackRateState] = useState(1);
+  const rateScope: RateScope = contentInfo?.type ?? 'other';
+  const [playbackRate, setPlaybackRateState] = useState(() => savedPlaybackRate(rateScope));
   const [boosting, setBoosting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
@@ -412,12 +416,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
   const [pauseInfo, setPauseInfo] = useState(false);
   const [tipVisible, setTipVisible] = useState(false);
 
-  const rateScope: RateScope = contentInfo?.type ?? 'other';
-  /* localStorage yalnızca istemcide okunur (SSR uyumsuzluğu olmasın). */
-  useEffect(() => {
-    setSubtitleStyle(savedSubtitleStyle());
-    setPlaybackRateState(savedPlaybackRate(rateScope));
-  }, [rateScope]);
+  useEffect(() => { setPlaybackRateState(savedPlaybackRate(rateScope)); }, [rateScope]);
 
   const chrome = useAutoHide(playing && started && !menuOpen && !scrubbing);
   const showChrome = chrome.show;
@@ -524,7 +523,15 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     if (!element) return;
     element.muted = nextMuted;
     element.volume = clamp(Number(nextVolume) || 0, 0, 100) / 100;
+    saveVolume(nextVolume, nextMuted);
   }, []);
+  /* Yeni kurulan oynatıcı son ses seviyesiyle başlar. */
+  useEffect(() => {
+    if (!video) return;
+    const saved = savedVolume();
+    video.volume = saved.volume / 100;
+    video.muted = saved.muted;
+  }, [video]);
 
   const changeVolume = useCallback((value: number) => {
     const safe = clamp(value, 0, 100);
@@ -571,6 +578,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     if (index >= 0) lastSubtitleRef.current = index;
     setSelectedSubtitle(index);
   }, []);
+  const sourceLabel = media.sourceLabel;
 
   /* Dışarıdan altyazı: bilgisayardaki .srt / .vtt dosyası bu oynatmaya eklenir. */
   const [localTracks, setLocalTracks] = useState<SubtitleTrack[]>([]);
@@ -582,17 +590,19 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
       ? text
       : `WEBVTT\n\n${text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')}`;
     const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-    setLocalTracks((list) => {
-      const next = [...list, { file: url, label, language }];
-      const index = (media.tracks?.length ?? 0) + next.length - 1;
-      window.setTimeout(() => selectSubtitle(index), 50);
-      return next;
-    });
-  }, [media.tracks, selectSubtitle]);
+    blobUrls.current.push(url);
+    setLocalTracks((list) => [...list, { file: url, label, language }]);
+    selectSubtitle(subtitleTracks.length);
+  }, [selectSubtitle, subtitleTracks.length]);
   const loadSubtitleFile = useCallback((file: File | undefined) => {
     if (!file) return;
-    void file.text().then((raw) => addSubtitleText(raw, file.name.replace(/\.(srt|vtt)$/i, '')));
-  }, [addSubtitleText]);
+    void file.arrayBuffer().then(
+      (raw) => addSubtitleText(decodeSubtitle(new Uint8Array(raw)), file.name.replace(/\.(srt|vtt)$/i, '')),
+      () => showToast({ body: tx('Altyazı dosyası okunamadı'), type: 'error', uniqueID: 'player-subtitle-file' }),
+    );
+  }, [addSubtitleText, showToast]);
+  const blobUrls = useRef<string[]>([]);
+  useEffect(() => () => blobUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
   /* \u0130nternetten altyaz\u0131: \u00FCst katman bulup metnini verir (her bas\u0131\u015Fta s\u0131radaki sonu\u00E7). */
   const [isFindingSubtitle, setIsFindingSubtitle] = useState(false);
   const findOnlineSubtitle = useCallback(() => {
@@ -602,10 +612,24 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
       .then((found) => { if (found) addSubtitleText(found.text, found.label, found.language); })
       .finally(() => setIsFindingSubtitle(false));
   }, [onFindSubtitle, isFindingSubtitle, addSubtitleText]);
+  /** Kullanıcının seçimi: sonraki bölüm ve kaynaklarda da geçerli olsun. */
+  const chooseSubtitle = useCallback((index: number) => {
+    selectSubtitle(index);
+    const track = index >= 0 ? subtitleTracks[index] : null;
+    if (track !== undefined) saveSubtitleChoice(sourceLabel, track);
+  }, [selectSubtitle, sourceLabel, subtitleTracks]);
   const toggleSubtitles = useCallback(() => {
     if (!subtitleTracks.length) return;
-    selectSubtitle(selectedSubtitle >= 0 ? -1 : Math.min(lastSubtitleRef.current, subtitleTracks.length - 1));
-  }, [selectSubtitle, selectedSubtitle, subtitleTracks.length]);
+    const next = selectedSubtitle >= 0 ? -1 : Math.min(lastSubtitleRef.current, subtitleTracks.length - 1);
+    chooseSubtitle(next);
+    flashPill(next >= 0 ? tx('Altyazı: {0}', languageLabel(subtitleTracks[next]?.label)) : tx('Altyazı kapalı'), 1000);
+  }, [chooseSubtitle, flashPill, selectedSubtitle, subtitleTracks]);
+  /* G / H: altyazıyı 0,1 sn öne al / geciktir. */
+  const nudgeSubtitle = useCallback((delta: number) => {
+    const next = Math.round((subtitleDelay + delta) * 10) / 10;
+    setSubtitleDelay(next);
+    flashPill(next === 0 ? tx('Altyazı zamanlaması: normal') : tx('Altyazı {0} sn {1}', Math.abs(next).toLocaleString(uiLocale()), next > 0 ? tx('geç') : tx('erken')), 1200);
+  }, [flashPill, subtitleDelay]);
 
   const selectAudio = useCallback((index: number) => {
     if (!Number.isInteger(index) || index < 0) return;
@@ -849,19 +873,28 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     setAvailableAudioTracks(media.audioTracks || []);
     setSelectedQuality(-1);
     setSelectedAudio(0);
-    setSelectedSubtitle((media.tracks || []).findIndex((track) => track.default));
+    if (loadedUrlRef.current !== media.playbackUrl) {
+      /* Aynı yayın yeniden denenirken seçili altyazı ve kalınan saniye korunur. */
+      loadedUrlRef.current = media.playbackUrl;
+      keptTimeRef.current = 0;
+      const subtitle = initialSubtitle(media.tracks || [], media.sourceLabel);
+      if (subtitle >= 0) lastSubtitleRef.current = subtitle;
+      setSelectedSubtitle(subtitle);
+    }
     recoveryRef.current = { network: 0, media: 0 };
     clearTimeout(recoveryTimerRef.current);
     fileModeRef.current = media.format === 'file';
 
     let cancelled = false;
+    const keepTime = () => { if (element.currentTime > 1) keptTimeRef.current = element.currentTime; };
     /* Rastgele mod için süre beklenirken eklenen dinleyici; kaynak değişince sökülür. */
     let durationRetry: (() => void) | undefined;
     const ready = () => {
       if (cancelled) return;
       setStatus('ready');
-      if (startAtRef.current > 1) {
-        try { element.currentTime = startAtRef.current; } catch { /* meta veri hazır değil */ }
+      const startTime = keptTimeRef.current > 1 ? keptTimeRef.current : startAtRef.current;
+      if (startTime > 1) {
+        try { element.currentTime = startTime; } catch { /* meta veri hazır değil */ }
       } else if (startFractionRef.current > 0) {
         /* Rastgele mod: süre belli olunca o orana atla (HLS'te süre biraz sonra gelebilir). */
         const fraction = startFractionRef.current;
@@ -901,6 +934,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
         cancelled = true;
         element.removeEventListener('loadedmetadata', ready);
         element.removeEventListener('error', onFileError);
+        keepTime();
         if (durationRetry) element.removeEventListener('durationchange', durationRetry);
         element.removeAttribute('src');
         element.load();
@@ -1066,6 +1100,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
       if (onOffline) window.removeEventListener('offline', onOffline);
       if (durationRetry) element.removeEventListener('durationchange', durationRetry);
       element.removeEventListener('loadedmetadata', ready);
+      keepTime();
       hlsRef.current?.destroy();
       hlsRef.current = null;
       element.removeAttribute('src');
@@ -1134,6 +1169,8 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
       else if (key === 'f') callbacksRef.current.onFullscreenToggle?.();
       else if (key === 'p' && pipSupported) void togglePictureInPicture();
       else if (key === 'c' && subtitleTracks.length) toggleSubtitles();
+      else if (key === 'g' && selectedSubtitle >= 0) nudgeSubtitle(-0.1);
+      else if (key === 'h' && selectedSubtitle >= 0) nudgeSubtitle(0.1);
       else if (/^[0-9]$/.test(key) && !cinemaMode && element && Number.isFinite(element.duration)) commitSeek(element.duration * (Number(key) / 10));
       else if (event.key === '>' && !cinemaMode) {
         const index = Math.min(PLAYBACK_RATES.length - 1, PLAYBACK_RATES.findIndex((rate) => rate >= playbackRate) + 1);
@@ -1155,7 +1192,7 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    captureFrame, changePlaybackRate, cinemaMode, cycleLoop, flashPill, pipSupported, playbackRate, seekBy,
+    captureFrame, changePlaybackRate, cinemaMode, cycleLoop, flashPill, nudgeSubtitle, pipSupported, playbackRate, seekBy, selectedSubtitle,
     showChrome, stepFrame, stepVolume, subtitleTracks.length, toggleMute, togglePictureInPicture, togglePlay, toggleSubtitles,
   ]);
 
@@ -1270,9 +1307,9 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
     onChange: (value) => {
       if (value === 'file') subtitleFile.current?.click();
       else if (value === 'online') findOnlineSubtitle();
-      else selectSubtitle(Number(value));
+      else chooseSubtitle(Number(value));
     },
-  }), [selectSubtitle, selectedSubtitle, subtitleTracks, onFindSubtitle, isFindingSubtitle, findOnlineSubtitle]);
+  }), [chooseSubtitle, selectedSubtitle, subtitleTracks, onFindSubtitle, isFindingSubtitle, findOnlineSubtitle]);
   const audioSection = useMemo<SettingsSection | null>(() => (audioTracks.length > 1 ? {
     id: 'audio', label: tx('Ses / dublaj'), value: String(selectedAudio),
     options: audioTracks.map((track, index) => ({ value: String(index), label: languageLabel(track.label || track.name || track.lang) })),
@@ -1321,8 +1358,9 @@ const HlsPlayer = forwardRef<PlayerHandle, HlsPlayerProps>(({
       const set = (patch: Partial<SubtitleStyle>) => setSubtitleStyle((style) => ({ ...style, ...patch }));
       sections.push(
         {
-          id: 'sub-delay', label: tx('Altyazı zamanlaması'), value: String(subtitleDelay),
-          options: [-5, -3, -2, -1, -0.5, 0, 0.5, 1, 2, 3, 5].map((sec) => ({
+          id: 'sub-delay', label: tx('Altyazı zamanlaması (G / H)'), value: String(subtitleDelay),
+          // G / H ile 0,1'er ayarlanan ara değer de listede görünsün.
+          options: [...new Set([-5, -3, -2, -1, -0.5, 0, 0.5, 1, 2, 3, 5, subtitleDelay])].sort((a, b) => a - b).map((sec) => ({
             value: String(sec),
             label: sec === 0 ? tx('Normal') : tx('{0} sn {1}', Math.abs(sec).toLocaleString(uiLocale()), sec > 0 ? tx('geç') : tx('erken')),
             description: sec > 0 ? tx('Altyazı sesten önce geliyorsa') : sec < 0 ? tx('Altyazı sesten sonra geliyorsa') : undefined,

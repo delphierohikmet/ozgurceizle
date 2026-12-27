@@ -489,7 +489,7 @@ export function useOzgurceizle(isTvLayout = false) {
           setSeries(null);
           setPicker(null);
           setPlayer({title: pick.title, mediaUrl: pick.url, stream, item: pick, series: null, episode: null, startIndex: 0, randomStart});
-          setStatus(`Rastgele: ${pick.title}`);
+          setStatus(tx('Rastgele: {0}', pick.title));
           return;
         }
         showToast({
@@ -534,6 +534,14 @@ export function useOzgurceizle(isTvLayout = false) {
   }, []);
   // Live TV: number keys pick a channel, Backspace goes back to the last one.
   useLiveKeys(player, playLive, showToast);
+
+  /** Oynatıcı kapanırken aranan bölüm / film, bulununca oynatıcıyı yeniden açmasın. */
+  const closePlayer = useCallback(() => {
+    extractId.current += 1;
+    setBusyUrl(null);
+    setLoadingEpisodeUrl(null);
+    setPlayer(null);
+  }, []);
 
   const closePicker = useCallback(() => {
     extractId.current += 1;
@@ -607,6 +615,7 @@ export function useOzgurceizle(isTvLayout = false) {
     loadingEpisodeUrl,
     player,
     setPlayer,
+    closePlayer,
     picker,
     youtube,
     closeYoutube,

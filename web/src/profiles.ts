@@ -33,6 +33,8 @@ const SCOPED_KEYS = new Set([
   'ozgurceizle.randomFilters.v1',
   // Son oynatma hızı (film / dizi / canlı ayrı).
   'ozgurceizle.playbackRate.v1',
+  // Oynatıcıda seçilen altyazı dili / kapalı (dublaj ve altyazılı kaynak ayrı).
+  'ozgurceizle.subtitlePref.v1',
   // Altyazı görünümü, kalite sınırı ve dil / bildirim tercihleri de profil başına.
   'ozgurceizle:subtitle-style',
   'ozgurceizle.maxVideoHeight',

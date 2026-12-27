@@ -67,6 +67,20 @@ export function spokenTime(seconds: number): string {
 
 /* -------------------------------------------------------------- WebVTT */
 
+/**
+ * Altyazı dosyasının metni. Eski Türkçe .srt dosyaları çoğunlukla UTF-8 değil
+ * Windows-1254'tür; UTF-8 sanılırsa "ş, ğ, ı" yerine "�" görünür.
+ */
+export function decodeSubtitle(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1254').decode(bytes);
+  }
+}
+
 export interface SubtitleCue { start: number; end: number; text: string }
 
 function parseVttTime(value: string | undefined): number {

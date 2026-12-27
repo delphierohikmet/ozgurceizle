@@ -33,6 +33,7 @@ import {errorLogCount, hostOf, logError, saveErrorLog} from './errorLog';
 
 import type {EpisodeItem, LiveChannel, MediaItem, StreamResult} from './api';
 import {ChannelsPanel} from './player/ChannelsPanel.tsx';
+import {rememberAudio} from './audioPref';
 import {api, episodeTitle, looksLikeHls, playableSources, subtitlesFor} from './api';
 import {recordProgress, resumePosition} from './history';
 import {usePanicPause} from './panic';
@@ -486,16 +487,24 @@ export function Player({
   );
   useEffect(() => () => saveProgress(), [saveProgress]);
 
+  /**
+   * O anki konum; kaynak hiç açılamadıysa (süre 0) açılıştaki. Yoksa bozuk bir
+   * kaynaktan sıradakine geçerken film baştan başlar, kalınan yer de kaybolurdu.
+   */
+  const resumeAtRef = useRef(resumeAt);
+  resumeAtRef.current = resumeAt;
+  const currentPosition = useCallback(() => playerRef.current?.getCurrentTime() || resumeAtRef.current, []);
+
   const activateVariant = useCallback(
     (index: number, keepPosition: boolean) => {
       const next = sources[index];
       if (!next) return;
-      setResumeAt(keepPosition ? playerRef.current?.getCurrentTime() ?? 0 : 0);
+      setResumeAt(keepPosition ? currentPosition() : 0);
       setTriedModes([]);
       setMode(looksLikeHls(next) ? 'hls' : 'file');
       setVariantIndex(index);
     },
-    [sources],
+    [sources, currentPosition],
   );
 
   /**
@@ -568,7 +577,7 @@ export function Player({
         // The backend sniffs the content type, but a misreported stream still
         // gets a second chance in the other mode before we give up on it.
         setTriedModes(tried);
-        setResumeAt(playerRef.current?.getCurrentTime() ?? 0);
+        setResumeAt(currentPosition());
         setMode(other);
         return;
       }
@@ -601,7 +610,7 @@ export function Player({
       }
       showToast({body: tx('Video akışı oynatılamadı: {0}', message), type: 'error', uniqueID: 'player-fallback'});
     },
-    [triedModes, mode, variantIndex, sources, variant, showToast, activateVariant, isLive],
+    [triedModes, mode, variantIndex, sources, variant, showToast, activateVariant, isLive, currentPosition],
   );
 
   const media = useMemo<Media | null>(() => {
@@ -686,6 +695,19 @@ export function Player({
       window.removeEventListener('pointerdown', touched, true);
     };
   }, []);
+  // Sıradaki bölüm açılamadıysa (yükleme bitti ama bölüm değişmedi) "Şimdi oynat" yeniden denenebilsin.
+  const wasLoadingNext = useRef(false);
+  useEffect(() => {
+    if (loadingEpisodeUrl) {
+      wasLoadingNext.current = true;
+      return;
+    }
+    if (!wasLoadingNext.current) return;
+    wasLoadingNext.current = false;
+    if (!advancedRef.current) return;
+    advancedRef.current = false;
+    setNextCancelled(true);
+  }, [loadingEpisodeUrl]);
   const goToNext = useCallback(
     (auto: boolean) => {
       if (!nextEpisode || advancedRef.current) return;
@@ -874,6 +896,7 @@ export function Player({
       const activeId = recordingIdRef.current;
       if (activeId && isTauriRuntime()) {
         recordingIdRef.current = null;
+        setRecordingId(null);
         void invoke('iptv_record_stop', {id: activeId}).catch(() => {});
       }
     };
@@ -1013,7 +1036,11 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
                 label: sourceDisplayName(s.label, i),
                 description: `${s.quality || 'HD'} • ${looksLikeHls(s) ? 'HLS' : 'MP4'}`,
               })),
-              onChange: (value: string) => activateVariant(Number(value), true),
+              onChange: (value: string) => {
+                // Dizide seçilen dublaj / altyazı türü sonraki bölümlerde de önce açılır.
+                if (series) rememberAudio(series.url, sources[Number(value)]);
+                activateVariant(Number(value), true);
+              },
             },
           ]
         : []),
@@ -1218,7 +1245,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
           ]
         : []),
     ],
-    [sources, variantIndex, activateVariant, sleepSection, variant, reportBroken, introKey, intro, autoIntro, showToast, listTarget, lists, inLists, canOfflineDownload, isDownloadBusy, canRecordIptv, recordingId, isRecordBusy, toggleIptvRecord, onChannelStep, onShuffle, isShuffling, canUseMiniPlayer, isMiniPlayer, toggleMiniPlayer, openCast],
+    [sources, series, variantIndex, activateVariant, sleepSection, variant, reportBroken, introKey, intro, autoIntro, showToast, listTarget, lists, inLists, canOfflineDownload, isDownloadBusy, canRecordIptv, recordingId, isRecordBusy, toggleIptvRecord, onChannelStep, onShuffle, isShuffling, canUseMiniPlayer, isMiniPlayer, toggleMiniPlayer, openCast],
   );
 
   const toggleFullscreen = useCallback(async () => {
@@ -1463,7 +1490,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
 
   return (
     <>
-    <Dialog isOpen variant="fullscreen" padding={0} onOpenChange={open => !open && void close()}>
+    <Dialog isOpen variant="fullscreen" padding={0} aria-label={tx('{0} oynatıcısı', title)} onOpenChange={open => !open && void close()}>
       {/* Üst başlık dikdörtgeni kaldırıldı: video ekranı kenardan kenara kaplar; tüm eylemler oynatıcı ayarlarında. */}
       <VStack height="100%">
         {(cast.active || cast.error) && <CastBar />}

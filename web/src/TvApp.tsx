@@ -648,7 +648,7 @@ export function TvApp() {
             isLive={zs.player.isLive}
             loadingEpisodeUrl={zs.loadingEpisodeUrl}
             onEpisodeSelect={ep => zs.player?.series && void zs.playEpisode(zs.player.series, ep, true)}
-            onClose={() => zs.setPlayer(null)}
+            onClose={zs.closePlayer}
           />
         </Suspense>
       )}

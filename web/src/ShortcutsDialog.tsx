@@ -17,6 +17,7 @@ const PLAYER: [string, string][] = [
   ['F', tx('Tam ekran')],
   ['P', tx('Mini pencere')],
   ['C', tx('Altyazıyı aç / kapat')],
+  ['G / H', tx('Altyazıyı 0,1 sn öne al / geciktir')],
   ['0–9', tx('Videonun o yüzdesine atla')],
   ['< / >', tx('Oynatma hızını azalt / artır')],
   [', / .', tx('Bir kare geri / ileri (durdurur)')],
