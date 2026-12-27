@@ -254,6 +254,20 @@ export function historyEntries(): HistoryEntry[] {
   return Object.values(store);
 }
 
+let keysOf: Store | null = null;
+let keys: ReadonlySet<string> = new Set();
+/** Geçmişteki kayıtların anahtarları; yalnız kayıt eklenip silinince değişir (ilerleme yazılınca değil). */
+export function useHistoryKeys(): ReadonlySet<string> {
+  return useSyncExternalStore(subscribe, () => {
+    if (keysOf !== store) {
+      keysOf = store;
+      const next = Object.keys(store);
+      if (next.length !== keys.size || next.some(k => !keys.has(k))) keys = new Set(next);
+    }
+    return keys;
+  });
+}
+
 /** İzlenip bitmiş içerikler, en son izlenen önce ("İzlediklerin" şeridi). */
 export function useFinishedEntries(limit = 24): HistoryEntry[] {
   const all = useSyncExternalStore(subscribe, () => store);

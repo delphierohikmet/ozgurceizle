@@ -150,6 +150,8 @@ export const EN: Dictionary = {
   'tüm sitelerde ara': 'search all sites',
   'kapat': 'close',
   'Yeni liste': 'New list',
+  'Yeni profil': 'New profile',
+  'Ben': 'Me',
   'Listeyi yeniden adlandır': 'Rename list',
   'Oluştur': 'Create',
   'Kaydet': 'Save',
@@ -1033,6 +1035,7 @@ export const EN: Dictionary = {
   'Yenile ve göster': 'Reload and show',
   'Gönder': 'Send',
   'Bu bir Özgürce İzle aktarımı değil': 'This is not an Özgürce İzle transfer',
+  'Bu cihazda yer kalmadı': 'No space left on this device',
 
   // TV düzeni
   'OK · Ayrıntılar  •  Basılı tut · Oynat': 'OK · Details  •  Hold · Play',

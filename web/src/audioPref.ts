@@ -5,6 +5,7 @@
  */
 import type {StreamResult, StreamVariant} from './api';
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 import {getSettings} from './settings';
 
 export type AudioKind = 'Dublaj' | 'Altyazılı';
@@ -33,11 +34,7 @@ export function rememberAudio(seriesUrl: string, variant: StreamVariant | undefi
   const map = readMap();
   if (map[seriesUrl] === kind) return;
   map[seriesUrl] = kind;
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(map));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(map));
 }
 
 function preferred(seriesUrl: string | null): AudioKind | null {

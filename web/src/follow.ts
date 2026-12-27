@@ -7,7 +7,7 @@ import {useMemo, useSyncExternalStore} from 'react';
 
 import {api} from './api';
 import type {EpisodeItem, MediaItem} from './api';
-import {historyEntries, historyKey} from './history';
+import {historyEntries, historyKey, useHistoryKeys} from './history';
 import {readStorage, writeStorage} from './player/playerUtils';
 import {proxySession, toSession} from './proxyUrl';
 
@@ -97,6 +97,11 @@ export async function checkFollowedSeries(): Promise<number> {
     const series = historyEntries()
       .filter(e => e.episode && e.item.mediaType === 'series' && now - e.updatedAt < FOLLOW_WINDOW_MS)
       .sort((a, b) => b.updatedAt - a.updatedAt);
+    // Geçmişten silinen ya da uzun süredir izlenmeyen dizinin takibi biter.
+    const followed = new Set(series.map(e => e.key));
+    if (Object.keys(store).some(key => !followed.has(key))) {
+      commit(Object.fromEntries(Object.entries(store).filter(([key]) => followed.has(key))));
+    }
     const due = series.filter(e => now - (store[e.key]?.checkedAt ?? 0) > CHECK_EVERY_MS).slice(0, MAX_CHECKS_PER_RUN);
     for (const entry of due) {
       let details: MediaItem | null = null;
@@ -134,13 +139,14 @@ export function useFollowState(item: MediaItem | null): FollowState | undefined 
 /** Series with new episodes, newest check first, posters moved to this session's proxy port and key. */
 export function useNewEpisodeSeries(catalog: MediaItem[]): {item: MediaItem; count: number; latest: EpisodeItem | null}[] {
   const snapshot = useSyncExternalStore(subscribe, () => store);
+  const watched = useHistoryKeys();
   const session = useMemo(() => proxySession(catalog), [catalog]);
-  return useMemo(() => Object.values(snapshot)
-    .filter(s => newEpisodeCount(s) > 0)
-    .sort((a, b) => b.checkedAt - a.checkedAt)
-    .map(s => ({
+  return useMemo(() => Object.entries(snapshot)
+    .filter(([key, s]) => watched.has(key) && newEpisodeCount(s) > 0)
+    .sort(([, a], [, b]) => b.checkedAt - a.checkedAt)
+    .map(([, s]) => ({
       item: {...s.item, poster: toSession(s.item.poster, session)},
       count: newEpisodeCount(s),
       latest: s.latest,
-    })), [snapshot, session]);
+    })), [snapshot, session, watched]);
 }

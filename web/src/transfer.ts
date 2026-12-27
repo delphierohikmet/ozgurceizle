@@ -10,6 +10,7 @@ import {invoke} from '@tauri-apps/api/core';
 import {historyKey} from './history';
 import type {HistoryEntry, Progress} from './history';
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 import type {StatsStore} from './stats';
 import {tx} from './tx';
 
@@ -181,7 +182,9 @@ export function applyPacket(raw: string): {titles: number; lists: number} {
   const merged = (Object.keys(KEYS) as Part[])
     .filter(part => data[part] !== undefined && data[part] !== null)
     .map(part => [KEYS[part], JSON.stringify(MERGE[part](read(KEYS[part]), data[part]))] as const);
-  for (const [key, value] of merged) window.localStorage.setItem(scopedKey(key), value);
+  for (const [key, value] of merged) {
+    if (!saveLocal(scopedKey(key), value)) throw new Error(tx('Bu cihazda yer kalmadı'));
+  }
   return {
     titles: Object.keys(record(data.history)).length,
     lists: validLists(data.lists).length,

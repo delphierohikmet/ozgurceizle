@@ -3,6 +3,7 @@
  * bir bölümde işaretler, aynı dizinin diğer bölümlerinde düğme çıkar.
  */
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 
 const KEY = 'ozgurceizle.intros.v1';
 
@@ -21,11 +22,7 @@ function load(): Record<string, Partial<IntroMark>> {
 }
 
 function save(map: Record<string, Partial<IntroMark>>) {
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(map));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(map));
 }
 
 /** Tamamlanmış (başı ve sonu belli, en az 5 sn) işaret; yoksa null. */

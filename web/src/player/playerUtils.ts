@@ -1,5 +1,6 @@
 /** Oynatıcıların ortak, React'tan bağımsız yardımcıları. */
 import {scopedKey} from '../profiles';
+import {saveLocal} from '../storage';
 import {tx, uiLocale} from '../tx';
 
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
@@ -215,7 +216,7 @@ export function readStorage<T>(key: string, parse: (raw: string) => T | undefine
 }
 
 export function writeStorage(key: string, value: string): void {
-  try { window.localStorage.setItem(scopedKey(key), value); } catch { /* gizli mod / kota */ }
+  saveLocal(scopedKey(key), value);
 }
 
 /* --------------------------------------------------------- ortam tespiti */

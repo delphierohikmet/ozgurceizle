@@ -10,6 +10,7 @@ import type {MediaItem} from './api';
 import {historyEntries, historyKey, isWatched} from './history';
 import {metaOf, useMetaVersion} from './meta';
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 
 export type Taste = 'like' | 'dislike';
 
@@ -42,11 +43,7 @@ export function setTaste(item: MediaItem, taste: Taste | null) {
   if (taste) next[key] = {taste, item: {...item, episodes: []}, at: Date.now()};
   else delete next[key];
   store = next;
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(next));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(next));
   listeners.forEach(fn => fn());
 }
 

@@ -11,6 +11,8 @@
  * Hepsi cihazda çalışır; ses ya da iz hiçbir yere gönderilmez.
  */
 
+import {saveLocal} from './storage';
+
 const STORE_KEY = 'ozgurceizle.introPrints.v1';
 export const FPS = 10;
 /** Parmak izi çıkarılan süre (sn). */
@@ -24,6 +26,8 @@ const MAX_INTRO = 150 * FPS;
 /** Eşleşme içinde tolere edilen kısa kopukluk (kare). */
 const GAP = 8;
 const MAX_SERIES = 40;
+/** Şablonu henüz bulunmamış, bölüm izleri saklanan dizi sayısı. */
+const MAX_LEARNING = 6;
 
 /* ------------------------------------------------------------- kayıt */
 
@@ -46,16 +50,12 @@ function load(): Store {
 }
 
 function save(store: Store) {
-  const entries = Object.entries(store).sort((a, b) => b[1].updatedAt - a[1].updatedAt).slice(0, MAX_SERIES);
-  try {
-    window.localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(entries)));
-  } catch {
-    /* kota dolduysa en eski diziler düşer */
-    try {
-      window.localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(entries.slice(0, 10))));
-    } catch {
-      /* noop */
-    }
+  const recent = Object.entries(store).sort((a, b) => b[1].updatedAt - a[1].updatedAt).slice(0, MAX_SERIES);
+  // Bir bölümün izi ~32 KB: şablonu çıkmamış diziler sınırlı tutulur, depoyu doldurmasın.
+  let learning = 0;
+  const kept = recent.filter(([, s]) => s.template || (learning += 1) <= MAX_LEARNING);
+  if (!saveLocal(STORE_KEY, JSON.stringify(Object.fromEntries(kept)))) {
+    saveLocal(STORE_KEY, JSON.stringify(Object.fromEntries(kept.filter(([, s]) => s.template))));
   }
 }
 
@@ -134,26 +134,40 @@ interface Match {
   length: number;
 }
 
-/** İki izde aynı sırayla geçen en uzun bölüm (giriş jeneriği adayı). */
-export function longestCommon(a: Uint32Array, b: Uint32Array, maxShift = 300 * FPS): Match | null {
-  let best: Match | null = null;
-  for (let shift = -maxShift; shift <= maxShift; shift += 1) {
-    let runStart = -1;
-    let lastHit = -1;
-    const from = Math.max(0, -shift);
-    const to = Math.min(a.length, b.length - shift);
-    for (let i = from; i < to; i += 1) {
-      const x = a[i]!;
-      const y = b[i + shift]!;
-      const hit = x !== 0 && y !== 0 && popcount(x ^ y) <= FRAME_BITS;
-      if (hit) {
-        if (runStart < 0 || i - lastHit > GAP) runStart = i;
-        lastHit = i;
-        const length = lastHit - runStart + 1;
-        if (length >= MIN_INTRO && length <= MAX_INTRO && (!best || length > best.length)) {
-          best = {aStart: runStart, bStart: runStart + shift, length};
-        }
+/** İzler `shift` kare kaydırılmışken ortak geçen en uzun bölüm; `best`ten uzunsa yenisi. */
+function matchAtShift(a: Uint32Array, b: Uint32Array, shift: number, best: Match | null): Match | null {
+  let runStart = -1;
+  let lastHit = -1;
+  const from = Math.max(0, -shift);
+  const to = Math.min(a.length, b.length - shift);
+  for (let i = from; i < to; i += 1) {
+    const x = a[i]!;
+    const y = b[i + shift]!;
+    const hit = x !== 0 && y !== 0 && popcount(x ^ y) <= FRAME_BITS;
+    if (hit) {
+      if (runStart < 0 || i - lastHit > GAP) runStart = i;
+      lastHit = i;
+      const length = lastHit - runStart + 1;
+      if (length >= MIN_INTRO && length <= MAX_INTRO && (!best || length > best.length)) {
+        best = {aStart: runStart, bStart: runStart + shift, length};
       }
+    }
+  }
+  return best;
+}
+
+/** Arayüz bir kare bile takılmasın diye bu kadar çalışıp sırayı bırakır (ms). */
+const SLICE_MS = 6;
+
+/** İki izde aynı sırayla geçen en uzun bölüm (giriş jeneriği adayı). Parça parça hesaplanır. */
+export async function longestCommon(a: Uint32Array, b: Uint32Array, maxShift = 300 * FPS): Promise<Match | null> {
+  let best: Match | null = null;
+  let sliceStart = performance.now();
+  for (let shift = -maxShift; shift <= maxShift; shift += 1) {
+    best = matchAtShift(a, b, shift, best);
+    if (performance.now() - sliceStart > SLICE_MS) {
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+      sliceStart = performance.now();
     }
   }
   return best;
@@ -193,25 +207,24 @@ function coverage(print: Uint32Array, upTo: number): number {
  * Bölümün izini saklar; diğer bir bölümün izi varsa ortak bölümü arayıp
  * şablon çıkarır. Şablon bulunduysa true.
  */
-export function learnFromEpisode(seriesKey: string, episodeKey: string, print: Uint32Array): boolean {
+export async function learnFromEpisode(seriesKey: string, episodeKey: string, print: Uint32Array): Promise<boolean> {
   if (coverage(print, Math.min(print.length, 4 * 60 * FPS)) < 0.5) return false;
-  const store = load();
-  const entry: SeriesPrints = store[seriesKey] ?? {episodes: {}, updatedAt: 0};
-  entry.updatedAt = Date.now();
-  let found = false;
-  if (!entry.template) {
-    for (const [key, other] of Object.entries(entry.episodes)) {
-      if (key === episodeKey) continue;
-      const match = longestCommon(print, decode(other));
-      if (match) {
-        entry.template = encode(print.slice(match.aStart, match.aStart + match.length));
-        found = true;
-        break;
-      }
+  const known = load()[seriesKey];
+  if (known?.template) return false;
+  let template: string | undefined;
+  for (const [key, other] of Object.entries(known?.episodes ?? {})) {
+    if (key === episodeKey) continue;
+    const match = await longestCommon(print, decode(other));
+    if (match) {
+      template = encode(print.slice(match.aStart, match.aStart + match.length));
+      break;
     }
   }
+  // Hesap sürerken başka bir dizi kaydedilmiş olabilir: depo yeniden okunur.
+  const store = load();
+  const entry: SeriesPrints = {episodes: {...store[seriesKey]?.episodes}, template, updatedAt: Date.now()};
   // Şablon çıkınca bölüm izlerine gerek kalmaz; yoksa en fazla 3 bölüm tutulur.
-  if (entry.template) entry.episodes = {};
+  if (template) entry.episodes = {};
   else {
     entry.episodes[episodeKey] = encode(print);
     const keys = Object.keys(entry.episodes);
@@ -219,7 +232,7 @@ export function learnFromEpisode(seriesKey: string, episodeKey: string, print: U
   }
   store[seriesKey] = entry;
   save(store);
-  return found;
+  return Boolean(template);
 }
 
 export function forgetTemplate(seriesKey: string) {

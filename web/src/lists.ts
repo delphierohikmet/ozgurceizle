@@ -44,7 +44,11 @@ function defaults(): UserList[] {
 }
 
 /** Eksik yerleşik listeleri ekler; yerleşiklerin adı her açılışta arayüz diline göre yenilenir. */
-function withBuiltIns(list: UserList[]): UserList[] {
+function withBuiltIns(saved: UserList[]): UserList[] {
+  // Bozuk bir kayıt uygulamanın açılmasını engellemesin.
+  const list = saved
+    .filter(l => typeof l?.id === 'string' && typeof l.name === 'string' && Array.isArray(l.entries))
+    .map(l => ({...l, entries: l.entries.filter(e => typeof e?.key === 'string' && typeof e.item?.title === 'string')}));
   // Yerleşik listeler her zaman başta: önce "İzlemek istediklerim", sonra "Favorilerim".
   const builtIns = defaults()
     .map(d => ({...(list.find(l => l.id === d.id) ?? d), name: d.name}));
@@ -91,7 +95,7 @@ if (typeof window !== 'undefined') {
 
 export function createList(name: string): string {
   const id = `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  commit([...lists, {id, name: name.trim() || 'Yeni liste', createdAt: Date.now(), entries: []}]);
+  commit([...lists, {id, name: name.trim() || tx('Yeni liste'), createdAt: Date.now(), entries: []}]);
   return id;
 }
 

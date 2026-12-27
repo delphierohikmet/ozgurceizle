@@ -8,6 +8,7 @@ import {isWatched} from './history';
 import {isLocal} from './local';
 import {metaOf} from './meta';
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 import {yearOf} from './robot';
 
 export interface RandomFilters {
@@ -41,11 +42,7 @@ export function getRandomFilters(): RandomFilters {
 }
 
 export function setRandomFilters(filters: RandomFilters) {
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(filters));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(filters));
 }
 
 export function hasRandomFilters(f: RandomFilters): boolean {

@@ -2,6 +2,7 @@
 import {useSyncExternalStore} from 'react';
 
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 
 const KEY = 'ozgurceizle.recentSearches.v1';
 const MAX = 8;
@@ -21,11 +22,7 @@ const listeners = new Set<() => void>();
 
 function save(next: string[]) {
   recent = next;
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(next));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(next));
   listeners.forEach(fn => fn());
 }
 

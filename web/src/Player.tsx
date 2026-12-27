@@ -297,8 +297,8 @@ export function Player({
     }, 1000 / FPS);
     return () => {
       window.clearInterval(timer);
-      // Şablon yoksa bu bölümün izinden öğren (eşleştirme ~yarım saniye sürebilir).
-      if (!template && heard > 60 * FPS) window.setTimeout(() => learnFromEpisode(seriesKey, epKey, print), 0);
+      // Şablon yoksa bu bölümün izinden öğren (arka planda, parça parça).
+      if (!template && heard > 60 * FPS) void learnFromEpisode(seriesKey, epKey, print).catch(() => {});
     };
   }, [listenForIntro, introKey, episode]);
   // Jenerik: bitime 30 sn kala sıradaki bölüm kartı.

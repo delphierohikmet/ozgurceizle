@@ -6,10 +6,13 @@
  * İlk profil ("main") eski anahtarları ekisiz kullanır: profiller gelmeden
  * önceki geçmiş ve listeler kaybolmadan ona ait olur.
  *
- * Bu dosya bilerek hiçbir uygulama modülünü içe aktarmaz: profil seçilmeden
+ * Bu dosya bilerek (bağımsız storage.ts ve tx.ts dışında) hiçbir uygulama modülünü içe aktarmaz: profil seçilmeden
  * önce mağazalar (history, lists…) yüklenmemeli (bkz. main.tsx).
  */
 import {useSyncExternalStore} from 'react';
+
+import {saveLocal} from './storage';
+import {tx} from './tx';
 
 const PROFILES_KEY = 'ozgurceizle.profiles.v1';
 /** Seçili profil yalnızca bu oturumda hatırlanır: her açılışta "Kim izliyor?" sorulur. */
@@ -86,6 +89,7 @@ function read<T>(storage: Storage | undefined, key: string): T | null {
 function write(storage: Storage | undefined, key: string, value: unknown) {
   try {
     if (value === null) storage?.removeItem(key);
+    else if (storage && storage === local) saveLocal(key, JSON.stringify(value));
     else storage?.setItem(key, JSON.stringify(value));
   } catch {
     /* gizli mod / kota */
@@ -96,7 +100,7 @@ const local = typeof window !== 'undefined' ? window.localStorage : undefined;
 const session = typeof window !== 'undefined' ? window.sessionStorage : undefined;
 
 function defaults(): Profile[] {
-  return [{id: MAIN_PROFILE_ID, name: 'Ben', avatarStyle: 'adventurer', avatarSeed: 'ozgurce-1', createdAt: 0}];
+  return [{id: MAIN_PROFILE_ID, name: tx('Ben'), avatarStyle: 'adventurer', avatarSeed: 'ozgurce-1', createdAt: 0}];
 }
 
 let profiles: Profile[] = (() => {
@@ -194,7 +198,7 @@ export function createProfile(name: string, avatarStyle: AvatarStyle, avatarSeed
   if (profiles.length >= MAX_PROFILES) return null;
   const profile: Profile = {
     id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim().slice(0, 24) || 'Yeni profil',
+    name: name.trim().slice(0, 24) || tx('Yeni profil'),
     avatarStyle,
     avatarSeed,
     createdAt: Date.now(),

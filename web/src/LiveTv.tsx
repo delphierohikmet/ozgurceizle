@@ -123,7 +123,7 @@ export const ChannelCard = memo(function ChannelCard({
   width,
   isFavorite,
   isHidden = false,
-  canMove = false,
+  onMove,
   onPlay,
 }: {
   channel: LiveChannel;
@@ -132,7 +132,8 @@ export const ChannelCard = memo(function ChannelCard({
   /** Gizlenmiş kanal ("Gizlenenler" açıkken görünür). */
   isHidden?: boolean;
   /** Favoriler sekmesi: kanalı sola / sağa taşıma düğmeleri. */
-  canMove?: boolean;
+  /** Verilirse kartta sıralama düğmeleri çıkar (favoriler). */
+  onMove?: (id: string, delta: -1 | 1) => void;
   onPlay: (channel: LiveChannel) => void;
 }) {
   const [logoFailed, setLogoFailed] = useState(false);
@@ -164,13 +165,13 @@ export const ChannelCard = memo(function ChannelCard({
             </Text>
             <HStack gap={1} vAlign="center">
               {channel.isPartTime && <Token label={tx('Saatli')} size="sm" />}
-              {canMove && (
+              {onMove && (
                 <>
-                  <IconButton label={tx('Sola taşı')} tooltip={tx('Sola taşı')} variant="ghost" size="sm" icon={<CaretLeft />} onClick={() => moveFavorite(channel.id, -1)} />
-                  <IconButton label={tx('Sağa taşı')} tooltip={tx('Sağa taşı')} variant="ghost" size="sm" icon={<CaretRight />} onClick={() => moveFavorite(channel.id, 1)} />
+                  <IconButton label={tx('Sola taşı')} tooltip={tx('Sola taşı')} variant="ghost" size="sm" icon={<CaretLeft />} onClick={() => onMove(channel.id, -1)} />
+                  <IconButton label={tx('Sağa taşı')} tooltip={tx('Sağa taşı')} variant="ghost" size="sm" icon={<CaretRight />} onClick={() => onMove(channel.id, 1)} />
                 </>
               )}
-              {!canMove && (
+              {!onMove && (
                 <IconButton
                   label={isHidden ? tx('Kanalı yeniden göster') : tx('Kanalı gizle')}
                   tooltip={isHidden ? tx('Yeniden göster') : tx('Gizle')}
@@ -286,6 +287,10 @@ export function LiveTv({onPlay}: {onPlay: PlayChannel}) {
   }, [inSource, favorites, activeSource, activeTab, activeGroup, deferredFilter, hidden, hiddenSet, showHidden]);
   // Sabit geri çağrı: memo'lu kanal kartları her tuş vuruşunda yeniden çizilmesin.
   const playFromVisible = useCallback((channel: LiveChannel) => onPlay(channel, visible), [onPlay, visible]);
+  const moveVisible = useCallback(
+    (id: string, delta: -1 | 1) => moveFavorite(id, delta, visible.map(c => c.id)),
+    [visible],
+  );
 
   const sourceOptions = [
     {value: 'all', label: tx('Tüm listeler')},
@@ -469,7 +474,7 @@ export function LiveTv({onPlay}: {onPlay: PlayChannel}) {
                 channel={c}
                 isFavorite={favoriteSet.has(c.id)}
                 isHidden={hiddenSet.has(c.id)}
-                canMove={activeTab === 'fav' && !filter}
+                onMove={activeTab === 'fav' && !filter ? moveVisible : undefined}
                 onPlay={playFromVisible}
               />
             ))}

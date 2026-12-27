@@ -7,6 +7,7 @@
 import {useSyncExternalStore} from 'react';
 
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 import {BRAND_LOOKS, DEFAULT_BRAND_LOOK} from './brandLooks';
 
 import type {MediaItem} from './api';
@@ -181,14 +182,14 @@ export function updateSettings(patch: Partial<Settings>) {
   try {
     const profileKey = scopedKey(PROFILE_KEY);
     const own = Object.fromEntries(PROFILE_FIELDS.map(field => [field, current[field]]));
-    window.localStorage.setItem(profileKey, JSON.stringify(own));
+    saveLocal(profileKey, JSON.stringify(own));
     // Ek profilin kişisel alanları cihaz geneli kayda (ana profilin gördüğüne) yazılmaz.
     const previous = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
     const shared: Settings = {...current};
     if (profileKey !== PROFILE_KEY) {
       for (const field of PROFILE_FIELDS) Object.assign(shared, {[field]: previous[field] ?? DEFAULTS[field]});
     }
-    window.localStorage.setItem(KEY, JSON.stringify(shared));
+    saveLocal(KEY, JSON.stringify(shared));
   } catch {
     /* gizli mod / kota */
   }
