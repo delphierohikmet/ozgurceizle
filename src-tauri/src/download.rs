@@ -101,6 +101,8 @@ pub struct DownloadItem {
 pub struct DownloadRequest {
     pub url: String,
     pub referer: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_agent: Option<String>,
     #[serde(default)]
     pub subtitle_url: Option<String>,
     #[serde(default)]
@@ -256,6 +258,7 @@ fn dir_size_bytes(dir: &Path) -> u64 {
 }
 
 fn with_referer(req: reqwest::RequestBuilder, referer: &str) -> reqwest::RequestBuilder {
+    let req = net::apply_user_agent(req);
     if referer.trim().is_empty() {
         return req;
     }
@@ -487,6 +490,7 @@ impl DownloadManager {
             title,
             req.url,
             req.referer,
+            req.user_agent,
             req.subtitle_url,
             req.max_mb,
             delete_after_watch,
@@ -587,6 +591,7 @@ impl DownloadManager {
         title: String,
         url: String,
         referer: String,
+        user_agent: Option<String>,
         subtitle_url: Option<String>,
         max_mb: Option<u64>,
         delete_after_watch: bool,
@@ -630,6 +635,7 @@ impl DownloadManager {
             request: Some(DownloadRequest {
                 url: url.clone(),
                 referer: referer.clone(),
+                user_agent: user_agent.clone(),
                 subtitle_url: subtitle_url.clone(),
                 max_mb,
                 choice: choice.clone(),
@@ -644,7 +650,7 @@ impl DownloadManager {
             .filter(|&m| m > 0)
             .map(|m| m.saturating_mul(1024 * 1024));
         tokio::spawn(async move {
-            let res = run_offline_download(
+            let work = run_offline_download(
                 &mgr,
                 &base_dir,
                 &dl_dir,
@@ -656,8 +662,8 @@ impl DownloadManager {
                 cap_bytes,
                 &token,
                 &choice,
-            )
-            .await;
+            );
+            let res = net::with_user_agent(user_agent, work).await;
 
             let is_kept = {
                 let mut map = mgr.items.lock().await;
@@ -694,6 +700,7 @@ impl DownloadManager {
         Ok(item)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn start_recording(
         &self,
         base_dir: PathBuf,
@@ -701,6 +708,7 @@ impl DownloadManager {
         title: String,
         url: String,
         referer: String,
+        user_agent: Option<String>,
         duration_sec: Option<u64>,
     ) -> Result<DownloadItem, String> {
         self.ensure_loaded(&base_dir).await;
@@ -743,7 +751,7 @@ impl DownloadManager {
 
         let mgr = self.clone();
         tokio::spawn(async move {
-            let res = run_iptv_recording(
+            let work = run_iptv_recording(
                 &mgr,
                 &id,
                 parsed_url,
@@ -751,8 +759,8 @@ impl DownloadManager {
                 &file_path,
                 duration_sec.filter(|&d| d > 0),
                 &token,
-            )
-            .await;
+            );
+            let res = net::with_user_agent(user_agent, work).await;
 
             {
                 let mut map = mgr.items.lock().await;
@@ -1405,6 +1413,7 @@ mod run_tests {
             String::new(),
             None,
             None,
+            None,
             false,
             Default::default(),
         )
@@ -1538,7 +1547,16 @@ mod run_tests {
                     }
                 }),
             )
-            .route("/a.ts", get(|| async { "AAA" }))
+            // Some servers only answer the player their playlist names.
+            .route(
+                "/a.ts",
+                get(|headers: HeaderMap| async move {
+                    match headers.get(header::USER_AGENT) {
+                        Some(ua) if ua == "Kanal/1.0" => "AAA".into_response(),
+                        _ => StatusCode::FORBIDDEN.into_response(),
+                    }
+                }),
+            )
             .route("/b.ts", get(|| async { "BBB" }))
             .route("/c.ts", get(|| async { "CCC" }));
         let origin = serve(app).await;
@@ -1550,6 +1568,7 @@ mod run_tests {
             "Kanal".into(),
             format!("{origin}/live.m3u8"),
             String::new(),
+            Some("Kanal/1.0".into()),
             None,
         )
         .await

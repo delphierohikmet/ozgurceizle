@@ -335,7 +335,7 @@ fn request(url: &Url, referer: &str) -> reqwest::RequestBuilder {
     // Limit silence, not the whole transfer: with PARALLEL segments sharing a
     // home connection one segment can take well over 30 s, and a total timeout
     // would retry it forever and never write a byte.
-    let mut req = net::stream_client().get(url.clone());
+    let mut req = net::apply_user_agent(net::stream_client().get(url.clone()));
     if !referer.is_empty() {
         req = req.header(REFERER, referer);
         if let Ok(r) = Url::parse(referer) {

@@ -1737,7 +1737,7 @@ async fn download_start<R: tauri::Runtime>(
 ) -> Result<download::DownloadItem, String> {
     use tauri::Manager;
     let base_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let (raw_url, proxied_ref, _) = state.proxy.unwrap_proxied_url(&url);
+    let (raw_url, proxied_ref, user_agent) = state.proxy.unwrap_proxied_url(&url);
     let final_ref = referer
         .filter(|r| !r.trim().is_empty())
         .or(proxied_ref)
@@ -1752,6 +1752,7 @@ async fn download_start<R: tauri::Runtime>(
             title,
             raw_url,
             final_ref,
+            user_agent,
             final_sub,
             max_mb,
             delete_after_watch.unwrap_or(false),
@@ -1789,13 +1790,13 @@ async fn download_options(
     url: String,
     referer: Option<String>,
 ) -> Result<hlsdl::DownloadOptions, String> {
-    let (raw_url, proxied_ref, _) = state.proxy.unwrap_proxied_url(&url);
+    let (raw_url, proxied_ref, user_agent) = state.proxy.unwrap_proxied_url(&url);
     let referer = referer
         .filter(|r| !r.trim().is_empty())
         .or(proxied_ref)
         .unwrap_or_default();
     let parsed = url::Url::parse(&raw_url).map_err(|_| "geçersiz akış adresi".to_string())?;
-    hlsdl::options(&parsed, &referer).await
+    net::with_user_agent(user_agent, hlsdl::options(&parsed, &referer)).await
 }
 
 #[derive(serde::Serialize)]
@@ -1973,13 +1974,21 @@ async fn iptv_record_start<R: tauri::Runtime>(
 ) -> Result<download::DownloadItem, String> {
     use tauri::Manager;
     let base_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let (raw_url, proxied_ref, _) = state.proxy.unwrap_proxied_url(&url);
+    let (raw_url, proxied_ref, user_agent) = state.proxy.unwrap_proxied_url(&url);
     let final_ref = referer
         .filter(|r| !r.trim().is_empty())
         .or(proxied_ref)
         .unwrap_or_default();
     downloads
-        .start_recording(base_dir, id, title, raw_url, final_ref, duration_sec)
+        .start_recording(
+            base_dir,
+            id,
+            title,
+            raw_url,
+            final_ref,
+            user_agent,
+            duration_sec,
+        )
         .await
 }
 
@@ -1991,7 +2000,7 @@ async fn iptv_record_stop(
     Ok(downloads.stop_recording(&id).await)
 }
 
-/// LAN phone remote control + watch history sync + local watch-party server.
+/// LAN phone remote control + watch history sync.
 #[tauri::command]
 async fn remote_start<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

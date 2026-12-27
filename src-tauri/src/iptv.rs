@@ -1484,7 +1484,9 @@ fn element_text(body: &str, tag: &str) -> String {
 }
 
 pub fn normalize_name(s: &str) -> String {
+    // "IŞIK" lowercases to "işik"; dotted and dotless i count as the same letter.
     s.to_lowercase()
+        .replace('ı', "i")
         .replace(" hd", "")
         .replace(" fhd", "")
         .replace(" sd", "")
@@ -1775,6 +1777,7 @@ fn hash_hex(bytes: &[u8]) -> String {
 
 struct CachedGuide {
     loaded: Instant,
+    good_for: Duration,
     guide: Arc<Guide>,
 }
 
@@ -1793,6 +1796,32 @@ fn is_fresh(path: &Path) -> bool {
         .is_some_and(|age| age <= EPG_TTL)
 }
 
+/// How long a parsed guide is used from memory; an old copy is replaced sooner.
+const GUIDE_MEMORY: Duration = Duration::from_secs(6 * 3600);
+const OLD_GUIDE_MEMORY: Duration = Duration::from_secs(15 * 60);
+
+/// Fetches a guide and keeps it on disk once it parsed: a wrong file is not served again.
+async fn download_guide(
+    url: &str,
+    file: Option<PathBuf>,
+    from: i64,
+    to: i64,
+) -> Result<Guide, String> {
+    let bytes = fetch_limited(url, MAX_EPG_DOWNLOAD).await?;
+    tokio::task::spawn_blocking(move || -> Result<Guide, String> {
+        let guide = parse_epg_bytes(&bytes, from, to)?;
+        if let Some(path) = file.as_deref() {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(path, &bytes);
+        }
+        Ok(guide)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 async fn guide_for(
     url: &str,
     cache_dir: Option<PathBuf>,
@@ -1802,7 +1831,7 @@ async fn guide_for(
     if !force_refresh {
         if let Some(c) = guides.get(url) {
             // The kept window is 36 h ahead; parse again a few times a day.
-            if c.loaded.elapsed() < Duration::from_secs(6 * 3600) {
+            if c.loaded.elapsed() < c.good_for {
                 return Ok(Arc::clone(&c.guide));
             }
         }
@@ -1819,30 +1848,33 @@ async fn guide_for(
             .flatten(),
         None => None,
     };
-    let guide = match cached {
-        Some(guide) => guide,
-        None => {
-            let bytes = fetch_limited(url, MAX_EPG_DOWNLOAD).await?;
-            tokio::task::spawn_blocking(move || -> Result<Guide, String> {
-                let guide = parse_epg_bytes(&bytes, from, to)?;
-                // Kept only once it parsed: a wrong file is not served again from disk.
-                if let Some(path) = file.as_deref() {
-                    if let Some(dir) = path.parent() {
-                        let _ = std::fs::create_dir_all(dir);
+    let (guide, good_for) = match cached {
+        Some(guide) => (guide, GUIDE_MEMORY),
+        None => match download_guide(url, file.clone(), from, to).await {
+            Ok(guide) => (guide, GUIDE_MEMORY),
+            Err(e) => {
+                // The guide's server is down: yesterday's copy still covers part of today.
+                let old = match file.filter(|_| !force_refresh) {
+                    Some(path) => {
+                        tokio::task::spawn_blocking(move || parse_epg_file(&path, from, to).ok())
+                            .await
+                            .ok()
+                            .flatten()
                     }
-                    let _ = std::fs::write(path, &bytes);
-                }
-                Ok(guide)
-            })
-            .await
-            .map_err(|e| e.to_string())??
-        }
+                    None => None,
+                };
+                let has_upcoming =
+                    |g: &Guide| g.programmes.values().flatten().any(|p| p.stop > now);
+                (old.filter(has_upcoming).ok_or(e)?, OLD_GUIDE_MEMORY)
+            }
+        },
     };
     let guide = Arc::new(guide);
     guides.insert(
         url.to_string(),
         CachedGuide {
             loaded: Instant::now(),
+            good_for,
             guide: Arc::clone(&guide),
         },
     );
@@ -1905,6 +1937,39 @@ https://example.com/trt1b.m3u8
 #EXTINF:-1,Yerel dosya
 rtmp://example.com/live
 "#;
+
+    #[tokio::test]
+    async fn old_guide_is_used_when_the_server_is_down() {
+        let url = "http://127.0.0.1:9/rehber.xml";
+        let dir = std::env::temp_dir().join(format!("oz-epg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = cache_file(&dir, url);
+        std::fs::write(
+            &file,
+            r#"<tv><channel id="isik"><display-name>IŞIK TV</display-name></channel>
+<programme start="20200101000000 +0000" stop="20990101000000 +0000" channel="isik"><title>Haber</title></programme></tv>"#,
+        )
+        .unwrap();
+        let old = SystemTime::now() - EPG_TTL * 2;
+        std::fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        let ask = || {
+            vec![EpgQuery {
+                id: "k".into(),
+                tvg_id: String::new(),
+                names: vec!["Işık TV HD".into()],
+            }]
+        };
+        // Asking for a fresh one says why it failed.
+        assert!(epg(url, ask(), Some(dir.clone()), true).await.is_err());
+        let found = epg(url, ask(), Some(dir.clone()), false).await.unwrap();
+        assert_eq!(found["k"][0].title, "Haber");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn parses_m3u_attributes() {
