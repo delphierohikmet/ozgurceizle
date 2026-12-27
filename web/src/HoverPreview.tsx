@@ -7,6 +7,7 @@ import {Check, CaretDown, Play, Plus, SpeakerHigh, SpeakerSlash, ThumbsUp} from 
 
 import type {MediaItem} from './api';
 import {useArtwork, useIsDarkLogo} from './artwork';
+import {focusCard} from './cardFocus';
 import {WATCH_LATER_ID, toggleInList, useListIdsFor} from './lists';
 import {setTaste, useTaste} from './tastes';
 import {useMetaGenres} from './meta';
@@ -50,7 +51,7 @@ export function useHoverPreview(): HoverApi | null {
 const canHover = () => !isTv && typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 export function HoverPreviewProvider({children, onPlay, onOpen}: PreviewActions & {children: ReactNode}) {
-  const [open, setOpen] = useState<{item: MediaItem; rect: DOMRect} | null>(null);
+  const [open, setOpen] = useState<{item: MediaItem; rect: DOMRect; element: HTMLElement} | null>(null);
   const timer = useRef<number | null>(null);
 
   const clear = () => {
@@ -67,7 +68,7 @@ export function HoverPreviewProvider({children, onPlay, onOpen}: PreviewActions 
               timer.current = window.setTimeout(() => {
                 timer.current = null;
                 // Kart bu arada tıklanıp sayfa değiştiyse (kart söküldüyse) önizleme açılmaz.
-                if (element.isConnected) setOpen({item, rect: element.getBoundingClientRect()});
+                if (element.isConnected) setOpen({item, rect: element.getBoundingClientRect(), element});
               }, OPEN_DELAY_MS);
             },
             leave: clear,
@@ -104,17 +105,31 @@ export function HoverPreviewProvider({children, onPlay, onOpen}: PreviewActions 
     };
   }, [open]);
 
-  useEffect(() => clear, []);
+  // Sağ tık menüsü açılırken bekleyen önizleme menünün üstüne çıkmasın.
+  useEffect(() => {
+    document.addEventListener('contextmenu', clear, true);
+    return () => {
+      document.removeEventListener('contextmenu', clear, true);
+      clear();
+    };
+  }, []);
 
   return (
     <HoverContext.Provider value={api}>
       {children}
-      {open && <PreviewCard key={open.item.url} item={open.item} rect={open.rect} onClose={close} onPlay={onPlay} onOpen={onOpen} />}
+      {open && <PreviewCard key={open.item.url} item={open.item} rect={open.rect} card={open.element} onClose={close} onPlay={onPlay} onOpen={onOpen} />}
     </HoverContext.Provider>
   );
 }
 
-function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {item: MediaItem; rect: DOMRect; onClose: () => void}) {
+function PreviewCard({
+  item,
+  rect,
+  card,
+  onClose,
+  onPlay,
+  onOpen,
+}: PreviewActions & {item: MediaItem; rect: DOMRect; card: HTMLElement; onClose: () => void}) {
   const art = useArtwork(item, true, 'card');
   const listIds = useListIdsFor(item);
   const inList = listIds.has(WATCH_LATER_ID);
@@ -159,6 +174,8 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
   }, [top, genres, details.status]);
 
   const run = (action: () => void) => () => {
+    // Önizleme söküleceği için odak kartta kalsın; açılan pencere kapanınca oraya döner.
+    focusCard(card);
     onClose();
     action();
   };
@@ -174,6 +191,8 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
       ref={box}
       className={styles.preview}
       data-origin={origin}
+      data-card-menu=""
+      data-media-url={item.url}
       style={{left, top: top - lift, width}}
       onMouseLeave={onClose}
       role="dialog"
@@ -216,7 +235,14 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
           </>
         )}
       </button>
-      <VStack gap={3} padding={4}>
+      {/* Fare kartın alt yarısındaysa önizleme açılınca buraya denk gelir: boş yere tıklamak da içeriği açar. */}
+      <VStack
+        gap={3}
+        padding={4}
+        className={styles.info}
+        onClick={event => {
+          if (!(event.target as Element).closest('button')) run(() => onOpen(item))();
+        }}>
         <HStack gap={2} vAlign="center" className={styles.actions}>
           <IconButton label={tx('Oynat')} variant="primary" icon={<Play weight="fill" />} onClick={run(() => onPlay(item))} />
           <IconButton

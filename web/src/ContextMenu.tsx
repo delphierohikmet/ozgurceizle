@@ -5,17 +5,27 @@ import {
   ArrowSquareOut,
   ArrowsIn,
   ArrowsOut,
+  BookmarkSimple,
+  CheckCircle,
   ClipboardText,
   Copy,
   GearSix,
+  Heart,
   LinkSimple,
   MagnifyingGlass,
+  Play,
   Scissors,
   TextAa,
+  Trash,
 } from '@phosphor-icons/react';
 import type {Icon as PhosphorIcon} from '@phosphor-icons/react';
 
+import {useToast} from '@astryxdesign/core/Toast';
+
+import type {MediaItem} from './api';
 import styles from './contextmenu.module.css';
+import {forgetEntry, historyEntryFor, historyKey, isUnfinished, isWatched, markWatched} from './history';
+import {FAVORITES_ID, WATCH_LATER_ID, getLists, toggleInList} from './lists';
 import {tx} from './tx';
 
 interface Entry {
@@ -48,13 +58,76 @@ function insertText(field: Field | HTMLElement, text: string) {
   }
 }
 
+/** İçerik kartının eylemleri: oynat, listeler, izlenme durumu. */
+export function itemEntries(item: MediaItem, notify: (text: string) => void, onPlay?: (item: MediaItem) => void): Entry[] {
+  const entry = historyEntryFor(item);
+  const key = historyKey(item);
+  const out: Entry[] = [];
+  if (onPlay) {
+    out.push({
+      label: entry && isUnfinished(entry) ? tx('İzlemeye devam et') : tx('Oynat'),
+      icon: Play,
+      run: () => onPlay(item),
+    });
+  }
+  for (const [id, icon] of [[WATCH_LATER_ID, BookmarkSimple], [FAVORITES_ID, Heart]] as const) {
+    const list = getLists().find(l => l.id === id);
+    if (!list) continue;
+    const isIn = list.entries.some(e => e.key === key);
+    out.push({
+      label: isIn ? tx('“{0}” listesinden çıkar', list.name) : tx('“{0}” listesine ekle', list.name),
+      icon,
+      run: () => {
+        toggleInList(id, item);
+        notify(isIn ? tx('{0}, “{1}” listesinden çıkarıldı', item.title, list.name) : `${item.title} → “${list.name}”`);
+      },
+    });
+  }
+  // Dizide bölümler kartta bilinmez; işaretleme dizi sayfasında yapılır.
+  if (item.mediaType !== 'series' && !isWatched(item)) {
+    out.push({
+      label: tx('İzlendi olarak işaretle'),
+      icon: CheckCircle,
+      run: () => {
+        markWatched(item);
+        notify(tx('{0} izlendi olarak işaretlendi', item.title));
+      },
+    });
+  }
+  if (entry) {
+    out.push({
+      label: tx('Geçmişten kaldır'),
+      icon: Trash,
+      run: () => {
+        forgetEntry(key);
+        notify(tx('{0} geçmişten kaldırıldı', item.title));
+      },
+    });
+  }
+  return out;
+}
+
 /**
  * Uygulamanın kendi sağ tık menüsü. Tarayıcının menüsü (Geri, Kaynağı
  * görüntüle, İncele…) hiçbir yerde açılmaz; yerine bağlama göre kısa bir
  * menü gelir: yazı alanında kes/kopyala/yapıştır, seçili yazıda kopyala,
- * kartta aç, her yerde ara/tam ekran/yenile/ayarlar.
+ * kartta aç / oynat / listeye ekle, her yerde ara/tam ekran/yenile/ayarlar.
  */
-export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; onSettings?: () => void}) {
+export function AppContextMenu({
+  onSearch,
+  onSettings,
+  findItem,
+  onOpen,
+  onPlay,
+}: {
+  onSearch?: () => void;
+  onSettings?: () => void;
+  /** Karttaki adresten içerik; bulunamazsa yalnız "Aç" gösterilir. */
+  findItem?: (url: string) => MediaItem | undefined;
+  onOpen?: (item: MediaItem) => void;
+  onPlay?: (item: MediaItem) => void;
+}) {
+  const showToast = useToast();
   const [menu, setMenu] = useState<{x: number; y: number; entries: Entry[][]} | null>(null);
   const ref = useRef<HTMLElement>(null);
   const [pos, setPos] = useState<{left: number; top: number} | null>(null);
@@ -62,8 +135,8 @@ export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; o
   const returnFocus = useRef<HTMLElement | null>(null);
   // Geri çağrılar ref'te tutulur: üst bileşen her çizimde yeni fonksiyon verse de
   // belge düzeyindeki dinleyici yeniden kurulmaz.
-  const actions = useRef({onSearch, onSettings});
-  actions.current = {onSearch, onSettings};
+  const actions = useRef({onSearch, onSettings, findItem, onOpen, onPlay, showToast});
+  actions.current = {onSearch, onSettings, findItem, onOpen, onPlay, showToast};
 
   useEffect(() => {
     const onContext = (e: MouseEvent) => {
@@ -124,10 +197,18 @@ export function AppContextMenu({onSearch, onSettings}: {onSearch?: () => void; o
         groups.push([{label: tx('Bağlantıyı kopyala'), icon: LinkSimple, run: () => void navigator.clipboard?.writeText(href)}]);
       }
 
-      const card = target?.closest<HTMLElement>('[data-card], [data-tv-card]');
+      const card = target?.closest<HTMLElement>('[data-card], [data-tv-card], [data-card-menu]');
       if (card) {
         const opener = card.querySelector<HTMLElement>('button, a, [role="button"]') ?? card;
-        groups.push([{label: tx('Aç'), icon: ArrowSquareOut, run: () => opener.click()}]);
+        const url = card.closest('[data-media-url]')?.getAttribute('data-media-url');
+        const item = url ? actions.current.findItem?.(url) : undefined;
+        // Büyük önizleme fare menüye geçince kapanır; düğmesine tıklamak işe yaramaz.
+        const open = actions.current.onOpen;
+        const notify = (body: string) => actions.current.showToast({body, uniqueID: 'card-menu'});
+        groups.push([
+          {label: tx('Aç'), icon: ArrowSquareOut, run: () => (opener.isConnected || !item ? opener.click() : open?.(item))},
+          ...(item ? itemEntries(item, notify, actions.current.onPlay) : []),
+        ]);
       }
 
       const app: Entry[] = [];

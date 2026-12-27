@@ -211,7 +211,7 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
             </VStack>
             {person.biography ? (
               <VStack gap={2}>
-                <Heading level={3}>{tx('Biyografi')}</Heading>
+                <Heading level={3} accessibilityLevel={2}>{tx('Biyografi')}</Heading>
                 <Text color="secondary" maxLines={isBioOpen ? undefined : 6} className={styles.biography}>
                   {person.biography}
                 </Text>

@@ -74,7 +74,7 @@ import {AppContextMenu} from './ContextMenu';
 import {SeriesDialog} from './SeriesDialog';
 import {SourcePicker} from './SourcePicker';
 import {CastBar} from './CastDialog';
-import {resumePosition} from './history';
+import {historyEntries, resumePosition} from './history';
 import {ListNameDialog} from './ListMenu';
 import {providerDisplayName} from './sourceNames';
 // Oynatıcı ve canlı TV ilk açılışta gerekmez; kullanılınca yüklenir.
@@ -512,6 +512,10 @@ export function App() {
     setSection('all');
     setGenreFilter(genre);
   };
+  /** Karttaki adresten içerik (sağ tık menüsü): katalog, arama, açık liste ya da geçmiş. */
+  const findItem = (url: string) =>
+    [catalog, results, activeListItems].flatMap(list => list.find(item => item.url === url) ?? [])[0] ??
+    historyEntries().find(entry => entry.item.url === url)?.item;
   const people = usePeopleSearch(activeQuery);
 
   const showDiscover = section === 'discover' && !isSearchView;
@@ -885,6 +889,7 @@ export function App() {
         ) : showList && activeListItems.length === 0 ? (
           <EmptyState
             icon={<Icon icon={BookmarkSimple} size="lg" />}
+            headingLevel={2}
             title={tx('Bu liste boş')}
             description={tx('Bir filmin kaynak seçme penceresinde ya da dizi sayfasında “Listeye ekle” düğmesiyle ekleyebilirsin.')}
           />
@@ -1023,7 +1028,13 @@ export function App() {
         />
       )}
       {isShortcutsOpen && <ShortcutsDialog onClose={() => setIsShortcutsOpen(false)} />}
-        <AppContextMenu onSearch={player ? undefined : openSearch} onSettings={openSettings} />
+        <AppContextMenu
+          onSearch={player ? undefined : openSearch}
+          onSettings={openSettings}
+          findItem={findItem}
+          onOpen={openDetail}
+          onPlay={playOrOpen}
+        />
         {isSettingsOpen && (
           <SettingsDialog
             providers={zs.providers}

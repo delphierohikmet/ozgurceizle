@@ -7,6 +7,7 @@ import type {ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import trTR from '@astryxdesign/core/locales/tr-TR.generated.js';
+import {LayerProvider} from '@astryxdesign/core/Layer';
 import {Theme} from '@astryxdesign/core/theme';
 import {Center} from '@astryxdesign/core/Center';
 import {Spinner} from '@astryxdesign/core/Spinner';
@@ -16,6 +17,7 @@ import {ProfileGate} from './ProfileGate';
 import {installTvNavigation, isTvForced} from './tv';
 import {getSettings, useSettings, useThemeMode} from './settings';
 import {syncTvZoom} from './tvZoom';
+import {installCardFocus} from './cardFocus';
 import {installErrorLog} from './errorLog';
 import {installPhoneRemoteKeys} from './remoteControl';
 import {ASTRYX_TR_EXTRA} from './astryxTexts';
@@ -34,6 +36,7 @@ if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) {
 }
 
 installTvNavigation();
+installCardFocus();
 // Telefon kumandasının yön tuşları, OK ve Geri'si (yerel ağ kumanda sunucusu açıkken).
 installPhoneRemoteKeys();
 
@@ -49,6 +52,9 @@ function TicketSpinner() {
   return <img src={`${import.meta.env.BASE_URL}ticket-loading.svg`} alt="" aria-hidden="true"
     style={{width: '100%', height: '100%', objectFit: 'contain'}} />;
 }
+
+/** Bildirimler alt menünün (oynatıcıda denetim çubuğunun) üstünde dursun. */
+const DOCK_HEIGHT = 60;
 
 function ThemedRoot({children}: {children: ReactNode}) {
   const mode = useThemeMode();
@@ -75,7 +81,7 @@ function ThemedRoot({children}: {children: ReactNode}) {
   }, [useTvLayout]);
   return (
     <Theme theme={branded} mode={mode}>
-      {children}
+      <LayerProvider toast={{inset: {bottom: useTvLayout ? 0 : DOCK_HEIGHT}}}>{children}</LayerProvider>
     </Theme>
   );
 }

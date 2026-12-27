@@ -130,6 +130,11 @@ export function toggleInList(id: string, item: MediaItem) {
 
 /* -------------------------------------------------------------- okuma */
 
+/** Hook dışında okumak için. */
+export function getLists(): UserList[] {
+  return lists;
+}
+
 export function useLists(): UserList[] {
   return useSyncExternalStore(subscribe, () => lists);
 }
