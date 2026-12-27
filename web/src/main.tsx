@@ -1,5 +1,6 @@
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
+import './base.css';
 import './tv.css';
 
 import {StrictMode, Suspense, lazy, useEffect, useMemo, useState} from 'react';

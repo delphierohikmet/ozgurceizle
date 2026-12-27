@@ -25,6 +25,7 @@
   box-shadow:
     0 12px 32px rgb(0 0 0 / 0.38),
     0 2px 6px rgb(0 0 0 / 0.25),
+    0 0 0 1px var(--color-border),
     inset 0 0 0 1px rgb(255 255 255 / 0.13),
     inset 0 1px 0 rgb(255 255 255 / 0.32),
     inset 0 -1px 0 rgb(255 255 255 / 0.07),
@@ -273,7 +274,10 @@
   background: color-mix(in srgb, var(--color-background-surface) 96%, transparent);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  /* Bulanıklık yok; kenarı ince çizgi ve gölge gösterir (açık temada da). */
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 4px 16px rgb(0 0 0 / 0.2);
 }
 
 :global(html[data-lite-glass]) .bar::after {

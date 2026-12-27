@@ -328,7 +328,10 @@
 }
 
 @media (max-width: 45rem) {
-  .choices { position: static; }
+  /* Afişin üstünde değil sayfanın üstünde: renkler sayfanın temasından. */
+  .choices { position: static; color-scheme: inherit; }
+  .choice::before { background: color-mix(in srgb, var(--color-text-primary) 55%, transparent); }
+  .choice[aria-pressed="true"]::before { background: var(--color-icon-accent); }
   .mobileBody.mobileBody { padding-top: 7rem; }
 }
 

@@ -26,6 +26,7 @@ import type {MediaItem} from './api';
 import styles from './contextmenu.module.css';
 import {forgetEntry, historyEntryFor, historyKey, isUnfinished, isWatched, markWatched} from './history';
 import {FAVORITES_ID, WATCH_LATER_ID, getLists, toggleInList} from './lists';
+import {installLongPress} from './longPress';
 import {tx} from './tx';
 
 interface Entry {
@@ -240,8 +241,13 @@ export function AppContextMenu({
       setPos(null);
       setMenu({x, y, entries: groups});
     };
+    // Önce uzun basma: tarayıcının kendi `contextmenu` olayı ikinci kez menü açmasın.
+    const removeLongPress = installLongPress();
     document.addEventListener('contextmenu', onContext, true);
-    return () => document.removeEventListener('contextmenu', onContext, true);
+    return () => {
+      removeLongPress();
+      document.removeEventListener('contextmenu', onContext, true);
+    };
   }, []);
 
   // Ekrandan taşmasın: sağ/alt kenara yakınsa sola/yukarı açılır.

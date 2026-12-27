@@ -1,0 +1,9 @@
+/*
+ * Bileşen kütüphanesinin boşta kalan parçaları (bütün görünümlerde).
+ *
+ * `<Icon color="accent">` düğme zemininin rengini (--color-accent) alıyor; açık temada bu renk
+ * beyaz üstünde okunmuyor. Her görünümde simge için ayrı bir ton (--color-icon-accent) zaten var.
+ */
+.astryx-icon[data-color='accent'] {
+  color: var(--color-icon-accent);
+}

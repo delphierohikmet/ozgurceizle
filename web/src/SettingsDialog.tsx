@@ -693,7 +693,7 @@ export function SettingsDialog({
         start={
           isCompact ? undefined : (
             <LayoutPanel hasDivider width={260} padding={3} label={tx('Ayar kategorileri')}>
-              <VStack gap={1}>
+              <VStack gap={3}>
                 <TextInput
                   label={tx('Ayar ara')}
                   isLabelHidden

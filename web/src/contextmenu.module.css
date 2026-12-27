@@ -87,3 +87,9 @@
     animation: none;
   }
 }
+
+/* Parmakla: satırlar dokunulacak kadar yüksek, kısayol yazısı yok. */
+@media (pointer: coarse) {
+  .item { min-height: 2.75rem; }
+  .shortcut { display: none; }
+}
