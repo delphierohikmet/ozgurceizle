@@ -491,13 +491,13 @@ export function LiveTv({onPlay}: {onPlay: PlayChannel}) {
   );
 }
 
-/** TV layout: one row per group. */
 /** TV'de bir grup satırında çizilen kanal sayısı; arama sonuçlarında sınır daha yüksek. */
 const ROW_LIMIT = 60;
 const SEARCH_LIMIT = 400;
 /** TV'de ilk çizilen grup satırı sayısı; büyük abonelik listelerinde yüzlerce grup olabilir. */
 const GROUP_STEP = 8;
 
+/** TV layout: one row per group. */
 export function LiveTvRows({onPlay, cardWidth}: {onPlay: PlayChannel; cardWidth: number}) {
   const {channels, isLoading, error, reload} = useLiveChannels();
   const config = useIptvConfig();
@@ -532,12 +532,17 @@ export function LiveTvRows({onPlay, cardWidth}: {onPlay: PlayChannel; cardWidth:
         group: tx('Favoriler'),
         items: pickChannels(favoriteIds, channelIndex),
       },
-      ...sortedGroups(visible, config.hiddenGroups).map(g => ({group: tx(g), items: byGroup.get(g) ?? []})),
+      ...sortedGroups(visible, config.hiddenGroups).map(g => ({group: tx(g), items: byGroup.get(g) ?? [], isGroup: true})),
     ].filter(r => r.items.length > 0);
   }, [channels, channelIndex, favoriteIds, config.hiddenGroups, deferredFilter]);
   // Satır başına sabit oynatma geri çağrısı: memo'lu kartlar arama dışı güncellemelerde yeniden çizilmesin.
   const rowPlayers = useMemo(
-    () => new Map(rows.map(r => [r.items, (ch: LiveChannel) => onPlay(ch, r.items)] as const)),
+    () => {
+      // Grup satırından açılan kanalda ileri / geri bütün kanalları gezer (tek kanallı grupta takılmaz);
+      // favorilerde ve aramada yalnız o satır.
+      const all = rows.flatMap(r => ('isGroup' in r ? r.items : []));
+      return new Map(rows.map(r => [r.items, (ch: LiveChannel) => onPlay(ch, 'isGroup' in r ? all : r.items)] as const));
+    },
     [rows, onPlay],
   );
 

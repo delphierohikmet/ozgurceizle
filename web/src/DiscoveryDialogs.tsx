@@ -49,7 +49,7 @@ import type {RemoteInfo} from './remoteControl';
 import {ratingOf} from './robot';
 import {fetchDetails, formatDate} from './tmdbData';
 import {isTauriRuntime} from './webApi';
-import {tx, uiLocale} from './tx';
+import {backendText, tx, uiLocale} from './tx';
 
 /* ───────────────────────── Bugün ne izlesem? ───────────────────────── */
 
@@ -474,7 +474,7 @@ function downloadStatusLabel(item: DownloadItem): string {
     case 'cancelled':
       return tx('İptal edildi');
     case 'failed':
-      return item.error ? `Hata: ${item.error}` : tx('Başarısız');
+      return item.error ? tx('Hata: {0}', backendText(item.error)) : tx('Başarısız');
   }
 }
 
@@ -665,7 +665,7 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                           (item.subtitles?.length ?? 0) > 0 ? tx('{0} altyazı', item.subtitles!.length) : null,
                         ]
                       : [];
-                    const desc = [kindLabel, downloadStatusLabel(item), formatBytes(item.bytesDownloaded), ...extras, item.note]
+                    const desc = [kindLabel, downloadStatusLabel(item), formatBytes(item.bytesDownloaded), ...extras, item.note && backendText(item.note)]
                       .filter(Boolean)
                       .join(' • ');
                     return (

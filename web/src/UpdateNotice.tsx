@@ -13,6 +13,7 @@ import {ArrowClockwise, DownloadSimple} from '@phosphor-icons/react';
 
 import {ReleaseNotesView} from './ReleaseNotesView';
 import {isAndroid} from './tv';
+import {errorText} from './api';
 import {tx} from './tx';
 
 /** Native side of the Android build (MainActivity.UpdateBridge). */
@@ -154,7 +155,7 @@ export function UpdateNotice() {
       });
       patch({phase: 'ready', progress: 100});
     } catch (err) {
-      patch({phase: 'error', error: tx('Güncelleme indirilemedi: {0}', String(err))});
+      patch({phase: 'error', error: tx('Güncelleme indirilemedi: {0}', errorText(err))});
     } finally {
       downloading.current = false;
     }
@@ -214,7 +215,7 @@ export function UpdateNotice() {
       const {relaunch} = await import('@tauri-apps/plugin-process');
       await relaunch();
     } catch (err) {
-      patch({phase: 'error', error: tx('Kurulum başarısız: {0}', String(err))});
+      patch({phase: 'error', error: tx('Kurulum başarısız: {0}', errorText(err))});
     }
   }, [patch]);
 

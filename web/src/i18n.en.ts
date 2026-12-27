@@ -773,6 +773,7 @@ export const EN: Dictionary = {
   'Sorun bildir': 'Report a problem',
   'Bu kaynak çalışmıyor': 'This source does not work',
   'Site bir hafta boyunca listenin sonuna iner; bildirim metni panoya kopyalanır.': 'The site moves to the end of the list for a week; the report text is copied to the clipboard.',
+  'Hata: {0}': 'Error: {0}',
   'Hata günlüğünü kaydet': 'Save error log',
   '{0} kayıt • tek dosya, kişisel veri içermez': '{0} {0|entry|entries} • one file, no personal data',
   'Hata günlüğü kaydedildi: {0}': 'Error log saved: {0}',

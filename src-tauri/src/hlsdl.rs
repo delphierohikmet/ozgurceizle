@@ -382,14 +382,14 @@ async fn get_range(
                         return Ok(b.slice(start as usize..end as usize));
                     }
                     (Ok(b), _) => return Ok(b),
-                    (Err(e), _) => last = format!("okunamadı: {e}"),
+                    (Err(e), _) => last = net::error_text(e),
                 }
             }
             Ok(resp) if matches!(resp.status().as_u16(), 404 | 410) => {
                 return Err(format!("HTTP {}", resp.status()));
             }
             Ok(resp) => last = format!("HTTP {}", resp.status()),
-            Err(e) => last = e.to_string(),
+            Err(e) => last = net::error_text(e),
         }
     }
     Err(format!("{RETRIES} denemede alınamadı: {last}"))
@@ -623,7 +623,7 @@ pub async fn options(url: &Url, referer: &str) -> Result<DownloadOptions, String
     let resp = request(url, referer)
         .send_site()
         .await
-        .map_err(|e| format!("akış açılamadı: {e}"))?;
+        .map_err(|e| format!("akış açılamadı: {}", net::error_text(e)))?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }

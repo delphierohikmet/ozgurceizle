@@ -529,11 +529,11 @@ async fn latest_release() -> Result<LatestRelease, String> {
         .header("User-Agent", "Ozgurceizle-Updater")
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(net::error_text)?;
     if !resp.status().is_success() {
         return Err(format!("GitHub {}", resp.status()));
     }
-    let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let json: serde_json::Value = resp.json().await.map_err(net::error_text)?;
     let text = |key: &str| json[key].as_str().unwrap_or_default().to_string();
     let assets = json["assets"]
         .as_array()

@@ -54,6 +54,7 @@ import {CastBar} from './CastDialog';
 import {resumePosition} from './history';
 import {YoutubeDialog} from './YoutubeDialog';
 import {useOzgurceizle} from './useOzgurceizle';
+import {useLiveReminders} from './useLiveReminders';
 import {hideSplash} from './splash';
 import {isTv, isTvForced, remoteNavigated, resetRemoteNavigated} from './tv';
 import {listItems, useLists} from './lists';
@@ -185,6 +186,7 @@ function TvGrid({
 export function TvApp() {
   const zs = useOzgurceizle(true);
   const {catalog, results, isLoading, isSearching, error, activeQuery, busyUrl, playDirect} = zs;
+  useLiveReminders(zs.playLive);
   // Vitrinin ilk içerikleri gelince (ya da hata çıkınca) açılış ekranı kalkar.
   useEffect(() => {
     if (!isLoading || catalog.length > 0) hideSplash();
@@ -646,6 +648,9 @@ export function TvApp() {
             isShuffling={zs.isRandomLoading}
             onChannelStep={zs.player.isLive ? zs.stepChannel : undefined}
             isLive={zs.player.isLive}
+            liveList={zs.player.liveList}
+            liveIndex={zs.player.liveIndex}
+            onLiveSelect={zs.player.isLive ? channel => zs.playLive(channel, zs.player?.liveList ?? [channel]) : undefined}
             loadingEpisodeUrl={zs.loadingEpisodeUrl}
             onEpisodeSelect={ep => zs.player?.series && void zs.playEpisode(zs.player.series, ep, true)}
             onClose={zs.closePlayer}

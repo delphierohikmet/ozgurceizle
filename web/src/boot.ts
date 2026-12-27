@@ -16,7 +16,8 @@ function savedLanguage(): 'tr' | 'en' {
 
 if (savedLanguage() === 'en') {
   try {
-    setDictionary((await import('./i18n.en')).EN);
+    const [{EN}, {BACKEND_EN}] = await Promise.all([import('./i18n.en'), import('./backendErrors.en')]);
+    setDictionary(EN, BACKEND_EN);
     document.documentElement.lang = 'en';
   } catch (err) {
     console.error('İngilizce sözlük yüklenemedi', err);

@@ -17,7 +17,7 @@ import {errorText} from './api';
 import {formatTime} from './player/playerUtils';
 import {castApi, setTvPageEnabled, useCastStatus, useTvPage} from './cast';
 import type {CastDevice, CastRequest, CastTarget, TvClient} from './cast';
-import {tx} from './tx';
+import {backendText, tx} from './tx';
 
 /**
  * The TV page's address and on/off switch: shown in the send dialog and in
@@ -50,7 +50,7 @@ export function TvPageSetup() {
         </Card>
       )}
       {tv.enabled && tv.error && (
-        <Banner status="error" title={tx('TV sayfası açılamadı')} description={tv.error} collapsible={false} />
+        <Banner status="error" title={tx('TV sayfası açılamadı')} description={backendText(tv.error)} collapsible={false} />
       )}
     </VStack>
   );
@@ -215,7 +215,7 @@ export function CastBar() {
   const s = useCastStatus();
   if (!s.active && !s.error) return null;
   if (!s.active && s.error) {
-    return <Banner status="warning" title={tx('Televizyon yayını bitti')} description={s.error} collapsible={false} />;
+    return <Banner status="warning" title={tx('Televizyon yayını bitti')} description={backendText(s.error)} collapsible={false} />;
   }
   const time = s.duration > 0 ? ` • ${formatTime(s.position)} / ${formatTime(s.duration)}` : '';
   return (
@@ -228,7 +228,7 @@ export function CastBar() {
               {s.title}
             </Text>
             <Text type="supporting" color="secondary" maxLines={1}>
-              {`${s.device}: ${STATE_LABELS[s.state] ?? s.state.toLowerCase()}${time}${s.error ? ` • ${s.error}` : ''}`}
+              {`${s.device}: ${STATE_LABELS[s.state] ?? s.state.toLowerCase()}${time}${s.error ? ` • ${backendText(s.error)}` : ''}`}
             </Text>
           </VStack>
         </StackItem>

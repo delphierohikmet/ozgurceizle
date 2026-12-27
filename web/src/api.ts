@@ -4,7 +4,7 @@ import {sortByHealth} from './health';
 import {isWebApiEnabled, webApiCall} from './webApi';
 import {getSettings} from './settings';
 import {sourceAlias} from './sourceNames';
-import {tx} from './tx';
+import {backendText, tx} from './tx';
 
 export type MediaType = 'movie' | 'series';
 
@@ -207,8 +207,7 @@ export function providerSummary(item: MediaItem): string {
 }
 
 export function errorText(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return String(err);
+  return backendText(err instanceof Error ? err.message : String(err));
 }
 
 export function episodeTitle(ep: EpisodeItem): string {

@@ -340,12 +340,12 @@ async fn fetch_text(url: &Url, referer: &str) -> Result<(Url, String), String> {
         .timeout(DOWNLOAD_TIMEOUT)
         .send_site()
         .await
-        .map_err(|e| format!("istek başarısız: {e}"))?;
+        .map_err(|e| format!("istek başarısız: {}", net::error_text(e)))?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }
     let final_url = resp.url().clone();
-    let text = resp.text().await.map_err(|e| e.to_string())?;
+    let text = resp.text().await.map_err(net::error_text)?;
     Ok((final_url, text))
 }
 
@@ -856,7 +856,7 @@ async fn run_offline_download(
     let mut resp = with_referer(net::stream_client().get(start_url.clone()), referer)
         .send_site()
         .await
-        .map_err(|e| format!("akış açılamadı: {e}"))?;
+        .map_err(|e| format!("akış açılamadı: {}", net::error_text(e)))?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }
@@ -870,7 +870,7 @@ async fn run_offline_download(
     let first_chunk = resp
         .chunk()
         .await
-        .map_err(|e| format!("veri okunamadı: {e}"))?
+        .map_err(|e| format!("veri okunamadı: {}", net::error_text(e)))?
         .unwrap_or_default();
 
     let looks_hls = ct.contains("mpegurl")
@@ -941,7 +941,7 @@ async fn run_mp4_download(
         let read = match next.take() {
             Some(chunk) => Ok(Some(chunk)),
             None => tokio::select! {
-                read = resp.chunk() => read.map_err(|e| e.to_string()),
+                read = resp.chunk() => read.map_err(net::error_text),
                 _ = token.cancelled() => return Ok(()),
             },
         };

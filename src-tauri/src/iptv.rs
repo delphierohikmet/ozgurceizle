@@ -424,7 +424,7 @@ async fn fetch_limited(raw: &str, limit: usize) -> Result<Vec<u8>, String> {
         .timeout(FETCH_TIMEOUT)
         .send()
         .await
-        .map_err(|e| format!("indirilemedi: {e}"))?;
+        .map_err(|e| format!("indirilemedi: {}", net::error_text(e)))?;
     if !resp.status().is_success() {
         return Err(format!("indirilemedi: HTTP {}", resp.status()));
     }
@@ -438,7 +438,7 @@ async fn fetch_limited(raw: &str, limit: usize) -> Result<Vec<u8>, String> {
     while let Some(chunk) = resp
         .chunk()
         .await
-        .map_err(|e| format!("indirilemedi: {e}"))?
+        .map_err(|e| format!("indirilemedi: {}", net::error_text(e)))?
     {
         out.extend_from_slice(&chunk);
         if out.len() > limit {

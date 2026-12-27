@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 
-import type {MediaItem} from './api';
+import {errorText, type MediaItem} from './api';
 import {resolveTmdbRef, tmdb, useMatchVersion, useTmdbKey} from './artwork';
 import type {TmdbRef, TmdbType} from './artwork';
 import {tx, uiLocale} from './tx';
@@ -593,7 +593,7 @@ function useLoad<T>(key: string | null, load: () => Promise<T | null>): Loadable
     setState({status: 'loading'});
     load().then(
       data => isCurrent && setState(data ? {status: 'ready', data} : {status: 'missing'}),
-      err => isCurrent && setState({status: 'error', error: String(err?.message ?? err)}),
+      err => isCurrent && setState({status: 'error', error: errorText(err)}),
     );
     return () => {
       isCurrent = false;

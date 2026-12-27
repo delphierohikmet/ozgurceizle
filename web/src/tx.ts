@@ -12,9 +12,13 @@ export type Dictionary = Readonly<Record<string, string>>;
 type Arg = string | number | null | undefined;
 
 let dictionary: Dictionary | null = null;
+let backendTexts: Dictionary = {};
+let backendPatterns: Array<[RegExp, string]> | null = null;
 
-export function setDictionary(next: Dictionary | null) {
+export function setDictionary(next: Dictionary | null, backend: Dictionary = {}) {
   dictionary = next;
+  backendTexts = backend;
+  backendPatterns = null;
 }
 
 /** `{0}` yerine değer; İngilizcede `{0|title|titles}` sayıya göre tekil ya da çoğul. */
@@ -28,6 +32,24 @@ export function tx(text: string, ...args: Arg[]): string {
     if (one !== undefined) return (Number(value) === 1 ? one : many) ?? '';
     return String(value ?? '');
   });
+}
+
+/** Arka uçtan gelen hazır (değerleri yerine konmuş) hata metni; bilinmeyen metin olduğu gibi kalır. */
+export function backendText(text: string): string {
+  if (!dictionary) return text;
+  const exact = backendTexts[text];
+  if (exact !== undefined) return exact;
+  backendPatterns ??= Object.entries(backendTexts)
+    .filter(([source]) => source.includes('{0}'))
+    .map(([source, target]) => [
+      new RegExp(`^${source.split(/\{\d+\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.*)')}$`, 's'),
+      target,
+    ]);
+  for (const [pattern, target] of backendPatterns) {
+    const match = pattern.exec(text);
+    if (match) return target.replace(SLOT, (_, index: string) => backendText(match[Number(index) + 1] ?? ''));
+  }
+  return text;
 }
 
 /** Tarih, saat ve sayı biçimi için yerel ayar. */

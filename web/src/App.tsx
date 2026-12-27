@@ -106,8 +106,8 @@ const RemoteControlDialog = lazy(() => import('./DiscoveryDialogs').then(m => ({
 const CsvImportDialog = lazy(() => import('./CsvImport').then(m => ({default: m.CsvImportDialog})));
 import {listenRemoteSearch, listenVoiceSearch} from './remoteControl';
 import {checkFollowedPeople} from './personFollow';
-import {notifyNewEpisodes, notifyNow} from './notify';
-import {takeDueReminders} from './liveExtras';
+import {notifyNewEpisodes} from './notify';
+import {useLiveReminders} from './useLiveReminders';
 import {useToast} from '@astryxdesign/core/Toast';
 import {ListDropDrawer} from './ListDropDrawer';
 import {SearchDialog} from './SearchDialog';
@@ -372,20 +372,7 @@ export function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasCatalog]);
-  // Program hatırlatıcıları: başlamadan 5 dakika önce (uygulama açıkken).
-  useEffect(() => {
-    const check = () => {
-      for (const reminder of takeDueReminders()) {
-        const minutes = Math.max(0, Math.round((reminder.start - Date.now() / 1000) / 60));
-        const body = `${reminder.channelName}: “${reminder.title}” ${minutes > 0 ? tx('{0} dakika sonra başlıyor', minutes) : tx('başlıyor')}`;
-        showToast({body, uniqueID: `reminder-${reminder.channelId}-${reminder.start}`});
-        void notifyNow(body);
-      }
-    };
-    check();
-    const timer = window.setInterval(check, 30_000);
-    return () => window.clearInterval(timer);
-  }, [showToast]);
+  useLiveReminders(zs.playLive);
   useEffect(() => initTvPage(), []);
   const maxHeight = useMaxVideoHeight();
   // The quality cap applies to Android's native player.
