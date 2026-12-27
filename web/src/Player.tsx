@@ -205,6 +205,13 @@ export function Player({
   // Random mode starts at a random point instead.
   const [resumeAt, setResumeAt] = useState(() => (randomStart ? 0 : resumePosition(historyItem, episode)));
   const [isFullscreen, setIsFullscreen] = useState(false);
+  // Tarayıcının kendi tam ekranı: Esc ya da sağ tık menüsüyle de açılıp kapanır, düğme durumu olaydan izlenir.
+  const [isPageFullscreen, setIsPageFullscreen] = useState(() => Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const onChange = () => setIsPageFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
 
   const variant = sources[Math.min(variantIndex, Math.max(sources.length - 1, 0))];
 
@@ -1364,7 +1371,7 @@ Adres: ${variant.streamUrl.split('?')[0]}`;
         currentSourceUrl={episode?.url}
         onEpisodeSelect={selectEpisode}
         loadingEpisode={loadingEpisodeUrl ?? undefined}
-        fullscreenActive={isFullscreen}
+        fullscreenActive={isFullscreen || isPageFullscreen}
         onFullscreenToggle={() => void toggleFullscreen()}
         onBack={() => void close()}
         onEnded={handleEnded}
