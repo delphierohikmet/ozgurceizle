@@ -5,6 +5,8 @@ import './tv.css';
 import {StrictMode, Suspense, lazy, useEffect, useMemo, useState} from 'react';
 import type {ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {InternationalizationProvider} from '@astryxdesign/core/i18n';
+import trTR from '@astryxdesign/core/locales/tr-TR.generated.js';
 import {Theme} from '@astryxdesign/core/theme';
 import {Center} from '@astryxdesign/core/Center';
 import {Spinner} from '@astryxdesign/core/Spinner';
@@ -15,7 +17,8 @@ import {installTvNavigation, isTvForced} from './tv';
 import {getSettings, useSettings, useThemeMode} from './settings';
 import {installErrorLog} from './errorLog';
 import {installPhoneRemoteKeys} from './remoteControl';
-import {tx} from './tx';
+import {ASTRYX_TR_EXTRA} from './astryxTexts';
+import {tx, uiLocale} from './tx';
 
 installErrorLog();
 
@@ -75,6 +78,10 @@ function ThemedRoot({children}: {children: ReactNode}) {
   );
 }
 
+/** Bileşen kütüphanesinin kendi metinleri (Kapat, Sayfa…) de arayüz dilinde olsun. */
+const ASTRYX_LOCALE = uiLocale();
+const ASTRYX_MESSAGES = {'tr-TR': {...trTR, ...ASTRYX_TR_EXTRA}};
+
 /** TV düzeni ya da olağan düzen; ayar değişince anında geçer. */
 function Screen() {
   const {tvLayout} = useSettings();
@@ -85,21 +92,23 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <ThemedRoot>
-        <ProfileGate>
-          {() => (
-            <Suspense
-              fallback={
-                <Center minHeight="100dvh">
-                  <Spinner size="xl" label={tx('Açılıyor…')} />
-                </Center>
-              }>
-              <Screen />
-            </Suspense>
-          )}
-        </ProfileGate>
-        <UpdateNotice />
-      </ThemedRoot>
+      <InternationalizationProvider locale={ASTRYX_LOCALE} messages={ASTRYX_MESSAGES}>
+        <ThemedRoot>
+          <ProfileGate>
+            {() => (
+              <Suspense
+                fallback={
+                  <Center minHeight="100dvh">
+                    <Spinner size="xl" label={tx('Açılıyor…')} />
+                  </Center>
+                }>
+                <Screen />
+              </Suspense>
+            )}
+          </ProfileGate>
+          <UpdateNotice />
+        </ThemedRoot>
+      </InternationalizationProvider>
     </StrictMode>,
   );
 }
