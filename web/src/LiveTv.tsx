@@ -1,3 +1,4 @@
+import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {Suspense, lazy, memo, useCallback, useDeferredValue, useEffect, useMemo, useState} from 'react';
 import {Grid} from '@astryxdesign/core/Grid';
 import {ClickableCard} from '@astryxdesign/core/ClickableCard';
@@ -221,6 +222,7 @@ export function LiveTv({onPlay}: {onPlay: PlayChannel}) {
   const [saved] = useState(readSavedFilter);
   const [group, setGroup] = useState(saved.group);
   const [source, setSource] = useState(saved.source);
+  const isPhone = useMediaQuery('(max-width: 45rem)', false);
   const [filter, setFilter] = useState('');
   // Binlerce kanalda yazarken giriş takılmasın: süzme bir sonraki boş karede yapılır.
   const deferredFilter = useDeferredValue(filter);
@@ -460,7 +462,7 @@ export function LiveTv({onPlay}: {onPlay: PlayChannel}) {
         />
       ) : (
         <VStack gap={4}>
-          <Grid columns={{minWidth: 200, max: 8}} gap={4}>
+          <Grid columns={{minWidth: isPhone ? 150 : 200, max: 8}} gap={isPhone ? 2 : 4}>
             {visible.slice(0, shown).map(c => (
               <ChannelCard
                 key={c.id + c.url}

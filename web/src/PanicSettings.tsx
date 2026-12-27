@@ -74,7 +74,7 @@ export function PanicSettings({onClose}: {onClose: () => void}) {
       <Layout
         header={<DialogHeader title={tx('Panik tuşu')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={5}>
               <Text color="secondary">
                 {tx('Biri odaya girdiğinde tek tuşla bütün programı gizler: video durur, pencere ekrandan ve görev çubuğundan kaybolur. Aynı tuşa tekrar bastığında pencere geri gelir ve video kaldığı yerden sürer. Program arka plandayken, başka bir pencere öndeyken de çalışır.')}

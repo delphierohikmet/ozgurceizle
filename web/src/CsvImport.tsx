@@ -198,7 +198,7 @@ export function CsvImportDialog({catalog, onClose}: {catalog: MediaItem[]; onClo
       <Layout
         header={<DialogHeader title={tx('Letterboxd / IMDb içe aktar')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
                 {tx('Letterboxd (Ayarlar → Data → Export) ya da IMDb (listede “Export”) dosyasını seç. İzleme listesi “İzlenecekler” listene eklenir; izlenenler izlendi olarak işaretlenir, yüksek puan verdiklerin “beğendim”, düşük puan verdiklerin “beğenmedim” sayılır ve öneriler buna göre şekillenir.')}

@@ -42,7 +42,10 @@ export function ShortcutsDialog({onClose}: {onClose: () => void}) {
           <StackItem size="fill">
             <Text>{what}</Text>
           </StackItem>
-          <Token label={keys} size="sm" />
+          {/* Dar ekranda açıklama alt satıra iner, tuş adı kırpılmaz. */}
+          <StackItem style={{flexShrink: 0}}>
+            <Token label={keys} size="sm" />
+          </StackItem>
         </HStack>
       ))}
     </VStack>
@@ -52,7 +55,14 @@ export function ShortcutsDialog({onClose}: {onClose: () => void}) {
       <Layout
         header={<DialogHeader title={tx('Klavye kısayolları')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent
+            padding={4}
+            role="region"
+            label={tx('Klavye kısayolları')}
+            // İçinde düğme yok: küçük pencerede klavyeyle kaydırılabilsin.
+            ref={element => {
+              if (element) element.tabIndex = 0;
+            }}>
             <VStack gap={5}>
               {section(tx('Genel'), general)}
               <Divider />

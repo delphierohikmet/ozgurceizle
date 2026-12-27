@@ -118,7 +118,7 @@ export function DownloadChoiceDialog({
       <Layout
         header={<DialogHeader title={tx('İndirme seçenekleri')} subtitle={title} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             {error ? (
               <Banner status="error" title={tx('Seçenekler alınamadı')} description={error} collapsible={false} />
             ) : !options ? (

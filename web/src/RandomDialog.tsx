@@ -73,7 +73,7 @@ export function RandomDialog({
       <Layout
         header={<DialogHeader title={tx('Rastgele film')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">{tx('Uygun filmlerden biri rastgele bir yerinden açılır.')}</Text>
               <Selector

@@ -456,15 +456,6 @@ function DetailBody({
                     }}
                   />
                 )}
-                {advanced && tmdb && (
-                  <Button
-                    label={t('detail.wrongMatch')}
-                    aria-label={`${t('detail.wrongMatch')} (${title})`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setIsMatchOpen(true)}
-                  />
-                )}
               </HStack>
             ) : (
               <Button
@@ -515,6 +506,15 @@ function DetailBody({
                   toggleInList(FAVORITES_ID, item);
                   showToast({body: inFavorites ? tx('{0} favorilerden çıkarıldı', item.title) : tx('{0} → “Favorilerim”', item.title), uniqueID: 'fav'});
                 }}
+              />
+            )}
+            {/* Nadiren gerekir: asıl düğmelerin arkasında durur. */}
+            {advanced && item && tmdb && (
+              <Button
+                label={t('detail.wrongMatch')}
+                aria-label={`${t('detail.wrongMatch')} (${title})`}
+                variant="ghost"
+                onClick={() => setIsMatchOpen(true)}
               />
             )}
           </HStack>
@@ -572,7 +572,7 @@ function DetailBody({
               <TmdbTitleCard
                 key={part.id}
                 title={part}
-                caption={[`${index + 1}. film`, part.year, part.id === tmdb?.ref.id ? tx('bu film') : null].filter(Boolean).join(' • ')}
+                caption={[tx('{0}. film', index + 1), part.year, part.id === tmdb?.ref.id ? tx('bu film') : null].filter(Boolean).join(' • ')}
                 isAvailable={!!matchCatalog(catalog, part)}
                 width={280}
                 onOpen={onOpenTitle}
@@ -603,7 +603,7 @@ function DetailBody({
         {tmdb && <About tmdb={tmdb} isSeries={isSeries} />}
         {!tmdb && !isTmdbLoading && item && (
           <Text type="supporting" color="secondary">
-            {tx('Ek bilgi bulunamadı. Oyuncular, bölüm görselleri ve fragmanlar için Ayarlar → Görseller (TMDB) bölümünden anahtar ekleyebilirsin.')}
+            {tx('Ek bilgi bulunamadı. Oyuncular, bölüm görselleri ve fragmanlar için Ayarlar → Araçlar → API anahtarları bölümünden anahtar ekleyebilirsin.')}
           </Text>
         )}
       </VStack>
@@ -1011,7 +1011,7 @@ function MatchDialog({item, onSearch, onClose}: {item: MediaItem; onSearch: (que
       <Layout
         header={<DialogHeader title={tx('Doğru yapımı seç')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
                 {tx('Açıklama, oyuncular ve görseller TMDB’de adı ve yılı tutan kayıttan gelir. Yanlış yapım gösteriliyorsa doğrusunu seç; aynı adı ve yılı taşıyan kartlar da bu kaydı kullanır.')}

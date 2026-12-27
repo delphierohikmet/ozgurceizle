@@ -73,7 +73,7 @@ export function PersonPage({
         ) : (
           <EmptyState
             title={tx('Kişi bilgileri alınamadı')}
-            description={person.status === 'error' ? person.error : tx('TMDB anahtarı gerekli: Ayarlar → Görseller (TMDB).')}
+            description={person.status === 'error' ? person.error : tx('TMDB anahtarı gerekli: Ayarlar → Araçlar → API anahtarları.')}
           />
         )}
       </VStack>

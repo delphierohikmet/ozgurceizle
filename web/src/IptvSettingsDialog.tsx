@@ -210,7 +210,7 @@ export function IptvSettingsDialog({onClose}: {onClose: () => void}) {
           />
         }
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={6}>
               <VStack gap={3}>
                 <Heading level={3}>{tx('Listelerin')}</Heading>

@@ -68,7 +68,7 @@ export function PhoneRemoteDialog({onClose}: {onClose: () => void}) {
       <Layout
         header={<DialogHeader title={tx('Kontrolleri elinde tutmak ister misin?')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             {error ? (
               <Banner
                 status="warning"

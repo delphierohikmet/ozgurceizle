@@ -39,7 +39,7 @@ export function ListNameDialog({
       <Layout
         header={<DialogHeader title={title} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={2}>
               <Text weight="semibold">{tx('Liste adı')}</Text>
               <TextInput

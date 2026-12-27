@@ -15,6 +15,7 @@ import {UpdateNotice} from './UpdateNotice';
 import {ProfileGate} from './ProfileGate';
 import {installTvNavigation, isTvForced} from './tv';
 import {getSettings, useSettings, useThemeMode} from './settings';
+import {syncTvZoom} from './tvZoom';
 import {installErrorLog} from './errorLog';
 import {installPhoneRemoteKeys} from './remoteControl';
 import {ASTRYX_TR_EXTRA} from './astryxTexts';
@@ -70,6 +71,7 @@ function ThemedRoot({children}: {children: ReactNode}) {
   useEffect(() => {
     if (useTvLayout) document.documentElement.dataset.tv = '';
     else delete document.documentElement.dataset.tv;
+    return syncTvZoom(useTvLayout);
   }, [useTvLayout]);
   return (
     <Theme theme={branded} mode={mode}>

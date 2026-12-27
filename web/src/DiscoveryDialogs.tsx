@@ -208,7 +208,7 @@ export function WizardDialog({
       <Layout
         header={<DialogHeader title={tx('Bugün ne izlesem?')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={5}>
               <Choices title={tx('Nasıl bir şey olsun?')} options={MOODS} value={mood} onChange={setMood} />
               <Choices title={tx('Ne kadar vaktin var?')} options={LENGTHS} value={length} onChange={setLength} />
@@ -313,7 +313,7 @@ export function CalendarDialog({onOpen, onClose}: {onOpen: (item: MediaItem) => 
       <Layout
         header={<DialogHeader title={tx('Yayın takvimi')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             {airings === null ? (
               <Center padding={8}>
                 <Spinner size="lg" label={tx('Takip ettiğin dizilerin yayın tarihleri getiriliyor')} />
@@ -322,7 +322,7 @@ export function CalendarDialog({onOpen, onClose}: {onOpen: (item: MediaItem) => 
               <EmptyState
                 isCompact
                 title={tx('TMDB anahtarı gerekli')}
-                description={tx('Yayın tarihleri TMDB’den gelir: Ayarlar → Görseller (TMDB).')}
+                description={tx('Yayın tarihleri TMDB’den gelir: Ayarlar → Araçlar → API anahtarları.')}
               />
             ) : total === 0 ? (
               <EmptyState
@@ -414,7 +414,7 @@ export function WhatsNew() {
       <Layout
         header={<DialogHeader title={tx('Yenilikler • {0}', release.version)} onOpenChange={open => !open && close()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={3}>
               <ReleaseNotesView notes={release.notes} />
               {release.pageUrl && (
@@ -830,7 +830,7 @@ export function RemoteControlDialog({onClose}: {onClose: () => void}) {
       <Layout
         header={<DialogHeader title={tx('Telefon Kumandası')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
                 {tx('Aynı Wi-Fi ağındaki telefonundan oynatıcıyı yönet, ses ve arama gönder.')}

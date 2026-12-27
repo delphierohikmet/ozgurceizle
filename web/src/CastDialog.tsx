@@ -143,7 +143,7 @@ export function CastDialog({
           <DialogHeader title={tx('Televizyona gönder')} subtitle={request.title} onOpenChange={open => !open && onClose()} />
         }
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={5}>
               {(tvClients.length > 0 || (devices && devices.length > 0)) && (
                 <List hasDividers>

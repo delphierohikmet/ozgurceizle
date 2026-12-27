@@ -16,7 +16,7 @@ export function QualitySettings({onClose}: {onClose: () => void}) {
       <Layout
         header={<DialogHeader title={tx('Video kalitesi')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
                 {tx('Video takılıyorsa kaliteyi düşür. Yayında seçtiğin kalite yoksa bir alttaki açılır; tek kalitesi olan yayınlar olduğu gibi oynar. Değişiklik bir sonraki açtığın videoda geçerli olur.')}

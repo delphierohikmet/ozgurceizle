@@ -133,7 +133,7 @@ export function TmdbSettings({onClose}: {onClose: () => void}) {
       <Layout
         header={<DialogHeader title={tx('API anahtarları')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
                 {tx('Kartlardaki yatay görseller ve logolar TMDB’den gelir. themoviedb.org’da ücretsiz hesap açıp Ayarlar → API sayfasından anahtar alabilirsin.')}

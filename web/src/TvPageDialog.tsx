@@ -14,7 +14,7 @@ export function TvPageDialog({onClose}: {onClose: () => void}) {
       <Layout
         header={<DialogHeader title={tx('Televizyona gönderme')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
                 {tx('Bir film açınca oynatıcıdaki televizyon simgesiyle (ya da kaynak seçme penceresindeki “Televizyonda aç”la) gönderebilirsin. İki yol var:')}

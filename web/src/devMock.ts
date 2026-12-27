@@ -4,7 +4,7 @@
  * sayfa Tauri içinde değilken yüklenir; sürüm paketine girmez.
  *
  * Katalog birkaç örnek başlıktan oluşur; hepsi herkese açık test yayınlarını
- * (Blender açık filmleri) oynatır. TMDB istekleri, Ayarlar → Görseller (TMDB)
+ * (Blender açık filmleri) oynatır. TMDB istekleri, Ayarlar → Araçlar → API anahtarları
  * penceresinden girilen anahtarla doğrudan TMDB'ye gider. Anahtar olarak
  * `dev` yazılırsa ağa çıkılmaz, uydurma ama biçimi doğru yanıtlar döner
  * (görselsiz); TMDB'ye bağlı ekranlar böyle de denenebilir.

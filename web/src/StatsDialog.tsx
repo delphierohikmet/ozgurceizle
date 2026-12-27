@@ -54,7 +54,7 @@ export function StatsDialog({onClose}: {onClose: () => void}) {
           />
         }
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             {s.total === 0 ? (
               <EmptyState
                 icon={<Icon icon={ChartBar} size="lg" />}

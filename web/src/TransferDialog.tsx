@@ -576,7 +576,7 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
       <Layout
         header={<DialogHeader title={tx('Cihazlar arası taşı')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={isShort ? 3 : 5}>
               {!isShort && (
                 <Text color="secondary">
