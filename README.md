@@ -99,7 +99,7 @@ src-tauri/src/
   providers/      site başına kazıyıcılar (MediaProvider)
   proxy.rs        yerel akış / altyazı / görsel vekili
   iptv.rs         M3U / Xtream listeleri ve XMLTV rehberi
-  download.rs     indirme ve kayıt, remux.rs TS → MP4
+  download.rs     indirme ve kayıt, remux.rs TS → MP4, fmp4.rs ayrı ses izlerini birleştirir
   remote.html     telefon kumandası sayfası, tvpage.html televizyon tarayıcısı sayfası
   dns.rs          DNS-over-HTTPS çözücü
 web/src/

@@ -1168,16 +1168,6 @@ async fn run_hls_download(
         }
     }
     let fmp4 = main.is_fmp4();
-    if fmp4 && !audio_lists.is_empty() {
-        audio_lists.clear();
-        if let Some(entry) = mgr.items.lock().await.get_mut(id) {
-            entry.note = Some(
-                "Bu yayında ayrı ses parçaları birleştirilemedi; yalnızca ana ses indirildi."
-                    .into(),
-            );
-        }
-    }
-
     let total = main.segments.len()
         + audio_lists
             .iter()
@@ -1253,13 +1243,65 @@ async fn run_hls_download(
     }
 
     let final_mp4 = dl_dir.join(format!("{safe_id}.mp4"));
+    let language = |track: &hlsdl::TrackChoice| {
+        crate::remux::mp4_language(if track.language.is_empty() {
+            &track.name
+        } else {
+            &track.language
+        })
+    };
+    let extra_labels: Vec<String> = audio_lists
+        .iter()
+        .map(|(t, _)| {
+            if t.name.is_empty() {
+                t.language.clone()
+            } else {
+                t.name.clone()
+            }
+        })
+        .collect();
     if fmp4 {
-        tokio::fs::rename(&main_part, &final_mp4)
-            .await
-            .map_err(|e| e.to_string())?;
+        // Fragmented MP4: the picture and each audio rendition are separate files.
+        let mut labels = vec!["Orijinal".to_string()];
+        let mut joined = false;
+        if !audio_lists.is_empty() {
+            if let Some(entry) = mgr.items.lock().await.get_mut(id) {
+                entry.status = DownloadStatus::Converting;
+                entry.progress = 99.0;
+            }
+            let audio: Vec<crate::fmp4::AudioInput> = audio_lists
+                .iter()
+                .zip(parts.iter().skip(1))
+                .map(|((track, _), path)| crate::fmp4::AudioInput {
+                    path: path.clone(),
+                    language: language(track),
+                })
+                .collect();
+            let (src, out) = (main_part.clone(), final_mp4.clone());
+            let result = tokio::task::spawn_blocking(move || crate::fmp4::join(&src, &audio, &out))
+                .await
+                .map_err(|e| e.to_string())?;
+            joined = result.is_ok();
+            if joined {
+                labels = extra_labels;
+            } else if let Some(entry) = mgr.items.lock().await.get_mut(id) {
+                entry.note = Some(
+                    "Bu yayında ayrı ses parçaları birleştirilemedi; yalnızca ana ses indirildi."
+                        .into(),
+                );
+            }
+        }
+        if !joined {
+            tokio::fs::rename(&main_part, &final_mp4)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        for p in parts.iter().skip(usize::from(!joined)) {
+            let _ = tokio::fs::remove_file(p).await;
+        }
         if let Some(entry) = mgr.items.lock().await.get_mut(id) {
             entry.file_path = final_mp4.display().to_string();
-            entry.audio_labels = vec!["Orijinal".into()];
+            entry.audio_labels = labels;
         }
         return Ok(());
     }
@@ -1271,24 +1313,14 @@ async fn run_hls_download(
     }
     let extra: Vec<crate::remux::AudioInput> = audio_lists
         .iter()
-        .enumerate()
-        .map(|(i, (track, _))| crate::remux::AudioInput {
-            path: dl_dir.join(format!("{safe_id}.audio{i}.part")),
-            language: crate::remux::mp4_language(if track.language.is_empty() {
-                &track.name
-            } else {
-                &track.language
-            }),
+        .zip(parts.iter().skip(1))
+        .map(|((track, _), path)| crate::remux::AudioInput {
+            path: path.clone(),
+            language: language(track),
         })
         .collect();
     let labels: Vec<String> = std::iter::once("Orijinal".to_string())
-        .chain(audio_lists.iter().map(|(t, _)| {
-            if t.name.is_empty() {
-                t.language.clone()
-            } else {
-                t.name.clone()
-            }
-        }))
+        .chain(extra_labels)
         .collect();
     let (src, out) = (main_part.clone(), final_mp4.clone());
     let remuxed =
@@ -1526,6 +1558,62 @@ mod run_tests {
         assert!(!Path::new(&item.file_path).exists());
         let index = std::fs::read_to_string(dir.join("downloads").join(INDEX_FILE)).unwrap();
         assert_eq!(index.trim(), "[]");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Picture and dub as separate fragmented MP4 renditions end up in one file.
+    #[tokio::test]
+    async fn separate_fmp4_audio_is_joined() {
+        use crate::fmp4::tests::sample;
+        const PLAYLIST: &str = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4,\n1.m4s\n#EXT-X-ENDLIST\n";
+        let track = |payload: &'static [u8]| {
+            let init = sample(1, &[]);
+            let segment = sample(1, &[(0, payload)])[init.len()..].to_vec();
+            Router::new()
+                .route("/list.m3u8", get(|| async { PLAYLIST }))
+                .route("/init.mp4", get(move || async move { init }))
+                .route("/1.m4s", get(move || async move { segment }))
+        };
+        let app = Router::new()
+            .nest("/video", track(b"PICTURE"))
+            .nest("/dub", track(b"SOUND"));
+        let origin = serve(app).await;
+        let dir = temp_dir("fmp4");
+        let mgr = DownloadManager::default();
+        let choice = serde_json::from_value(serde_json::json!({
+            "audio": [{"url": format!("{origin}/dub/list.m3u8"), "name": "Türkçe", "language": "tr"}],
+        }))
+        .unwrap();
+        mgr.start_download(
+            dir.clone(),
+            "film-1".into(),
+            "Film".into(),
+            format!("{origin}/video/list.m3u8"),
+            String::new(),
+            None,
+            None,
+            None,
+            false,
+            choice,
+        )
+        .await
+        .unwrap();
+        let item = until(&mgr, |i| {
+            matches!(i.status, DownloadStatus::Completed | DownloadStatus::Failed)
+        })
+        .await;
+        assert_eq!(item.status, DownloadStatus::Completed, "{:?}", item.error);
+        assert_eq!(item.audio_labels, ["Türkçe"]);
+        assert_eq!(item.note, None);
+        let file = std::fs::read(&item.file_path).unwrap();
+        let has = |text: &[u8]| file.windows(text.len()).any(|w| w == text);
+        assert!(has(b"PICTURE") && has(b"SOUND"));
+        let left: Vec<String> = std::fs::read_dir(dir.join("downloads"))
+            .unwrap()
+            .map(|f| f.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains("part"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -6,6 +6,7 @@ pub mod discord;
 pub mod dns;
 pub mod download;
 pub mod embeds;
+pub mod fmp4;
 pub mod health;
 pub mod hlsdl;
 pub mod iptv;

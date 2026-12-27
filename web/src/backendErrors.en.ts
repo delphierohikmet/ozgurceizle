@@ -8,6 +8,7 @@ import type {Dictionary} from './tx';
 export const BACKEND_EN: Dictionary = {
   // Ağ (net.rs)
   'sunucu zamanında yanıt vermedi': 'the server did not respond in time',
+  'dosyada birden çok iz var': 'the file has more than one track',
   'sunucuya bağlanılamadı': 'could not connect to the server',
   'sunucu sürekli yönlendiriyor': 'the server keeps redirecting',
   'yanıt okunamadı': 'could not read the response',
