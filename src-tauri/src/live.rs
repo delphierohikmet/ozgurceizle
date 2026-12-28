@@ -92,11 +92,11 @@ pub async fn channels(force_refresh: bool) -> Result<Vec<LiveChannel>, String> {
         .get(PLAYLIST_URL)
         .send()
         .await
-        .map_err(|e| format!("kanal listesi alınamadı: {e}"))?;
+        .map_err(|e| format!("kanal listesi alınamadı: {}", net::error_text(e)))?;
     if !resp.status().is_success() {
         return Err(format!("kanal listesi alınamadı: HTTP {}", resp.status()));
     }
-    let text = resp.text().await.map_err(|e| e.to_string())?;
+    let text = resp.text().await.map_err(net::error_text)?;
     let mut parsed = parse(&text);
     merge_public_fast(&mut parsed);
     let total = parsed.len();

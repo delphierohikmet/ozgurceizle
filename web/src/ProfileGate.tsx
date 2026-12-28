@@ -33,6 +33,7 @@ import {
   useProfiles,
 } from './profiles';
 import type {AvatarStyle, Profile} from './profiles';
+import {tx} from './tx';
 
 const TILE = 168;
 /** Telefonda iki profil yan yana sığsın. */
@@ -104,7 +105,7 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
   const [bedtime, setBedtime] = useState(profile?.bedtime ?? '');
   const [pin, setPin] = useState('');
   const [removePin, setRemovePin] = useState(false);
-  const pinError = pin.length > 0 && !/^\d{4,8}$/.test(pin) ? 'PIN 4–8 rakam olmalı' : null;
+  const pinError = pin.length > 0 && !/^\d{4,8}$/.test(pin) ? tx('PIN 4–8 rakam olmalı') : null;
   const isPhone = useMediaQuery(PHONE_QUERY, false);
   // PIN özeti beklenirken ikinci bir tık / Enter aynı profili iki kez oluşturmasın.
   const isSaving = useRef(false);
@@ -133,20 +134,20 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
     <Center minHeight="100dvh" padding={isPhone ? 4 : 8}>
       <VStack gap={6} maxWidth={760} width="100%">
         <Heading level={1} type="display-3">
-          {profile ? 'Profili düzenle' : 'Profil ekle'}
+          {profile ? tx('Profili düzenle') : tx('Profil ekle')}
         </Heading>
         <HStack gap={6} vAlign="center" wrap="wrap">
           <VStack width={128}>
             <AspectRatio ratio={1} fit="cover">
-              <AvatarImage style={pick.style} seed={pick.seed} alt="Seçili profil resmi" />
+              <AvatarImage style={pick.style} seed={pick.seed} alt={tx('Seçili profil resmi')} />
             </AspectRatio>
           </VStack>
           <VStack gap={2} width={360} maxWidth="100%">
             <TextInput
-              label="Ad"
+              label={tx('Ad')}
               size="lg"
               value={name}
-              placeholder="Örn. Ayşe, Çocuklar"
+              placeholder={tx('Örn. Ayşe, Çocuklar')}
               onChange={value => setName(value.slice(0, 24))}
               onEnter={() => void save()}
             />
@@ -155,10 +156,10 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
         <VStack gap={3}>
           <HStack gap={3} vAlign="center" justify="between">
             <Text type="large" weight="semibold">
-              Profil resmi seç
+              {tx('Profil resmi seç')}
             </Text>
             <Button
-              label="Başka resimler"
+              label={tx('Başka resimler')}
               variant="ghost"
               icon={<Icon icon={ArrowsClockwise} />}
               onClick={() => setRound(r => r + 1)}
@@ -170,7 +171,7 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
               return (
                 <ClickableCard
                   key={`${choice.style}-${choice.seed}`}
-                  label={isSelected ? 'Seçili profil resmi' : 'Bu profil resmini seç'}
+                  label={isSelected ? tx('Seçili profil resmi') : tx('Bu profil resmini seç')}
                   padding={0}
                   variant={isSelected ? 'blue' : 'transparent'}
                   elevation={isSelected ? 'med' : 'none'}
@@ -185,40 +186,40 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
         </VStack>
         <VStack gap={3}>
           <Text type="large" weight="semibold">
-            Çocuk profili ve PIN
+            {tx('Çocuk profili ve PIN')}
           </Text>
           <Grid columns={{minWidth: 220, max: 3}} gap={3}>
             <Selector
-              label="Yaş sınırı"
-              description="Sınırı aşan içerik bu profilde gizlenir."
+              label={tx('Yaş sınırı')}
+              description={tx('Sınırı aşan içerik bu profilde gizlenir.')}
               options={[
-                {value: '0', label: 'Yok'},
-                {value: '7', label: '7 yaş ve altı'},
-                {value: '13', label: '13 yaş ve altı'},
-                {value: '16', label: '16 yaş ve altı'},
+                {value: '0', label: tx('Yok')},
+                {value: '7', label: tx('7 yaş ve altı')},
+                {value: '13', label: tx('13 yaş ve altı')},
+                {value: '16', label: tx('16 yaş ve altı')},
               ]}
               value={maxAge}
               onChange={v => setMaxAge(v ?? '0')}
             />
             <Selector
-              label="Günlük süre"
-              description="Dolunca oynatma durur."
+              label={tx('Günlük süre')}
+              description={tx('Dolunca oynatma durur.')}
               options={[
-                {value: '0', label: 'Sınırsız'},
-                {value: '30', label: '30 dakika'},
-                {value: '60', label: '1 saat'},
-                {value: '90', label: '1,5 saat'},
-                {value: '120', label: '2 saat'},
-                {value: '180', label: '3 saat'},
+                {value: '0', label: tx('Sınırsız')},
+                {value: '30', label: tx('30 dakika')},
+                {value: '60', label: tx('1 saat')},
+                {value: '90', label: tx('1,5 saat')},
+                {value: '120', label: tx('2 saat')},
+                {value: '180', label: tx('3 saat')},
               ]}
               value={dailyMinutes}
               onChange={v => setDailyMinutes(v ?? '0')}
             />
             <Selector
-              label="Yatma saati"
-              description="Bu saatten sabah 06:00’ya kadar izlenemez."
+              label={tx('Yatma saati')}
+              description={tx('Bu saatten sabah 06:00’ya kadar izlenemez.')}
               options={[
-                {value: '', label: 'Yok'},
+                {value: '', label: tx('Yok')},
                 ...['19:30', '20:00', '20:30', '21:00', '21:30', '22:00', '22:30', '23:00'].map(t => ({value: t, label: t})),
               ]}
               value={bedtime}
@@ -228,11 +229,11 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
           <HStack gap={3} vAlign="end" wrap="wrap">
             <VStack width={260} maxWidth="100%">
               <TextInput
-                label={profile?.pin && !removePin ? 'PIN’i değiştir' : 'PIN (isteğe bağlı)'}
-                description="Bu profile girerken sorulur. Çocukların açmaması gereken profillere koy."
+                label={profile?.pin && !removePin ? tx('PIN’i değiştir') : tx('PIN (isteğe bağlı)')}
+                description={tx('Bu profile girerken sorulur. Çocukların açmaması gereken profillere koy.')}
                 type="password"
                 inputMode="numeric"
-                placeholder="4–8 rakam"
+                placeholder={tx('4–8 rakam')}
                 value={pin}
                 onChange={value => setPin(value.replace(/\D/g, '').slice(0, 8))}
                 status={pinError ? {type: 'error', message: pinError} : undefined}
@@ -240,7 +241,7 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
             </VStack>
             {profile?.pin && (
               <Button
-                label={removePin ? 'PIN kaldırılacak (geri al)' : 'PIN’i kaldır'}
+                label={removePin ? tx('PIN kaldırılacak (geri al)') : tx('PIN’i kaldır')}
                 variant={removePin ? 'secondary' : 'ghost'}
                 onClick={() => setRemovePin(r => !r)}
               />
@@ -248,11 +249,11 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
           </HStack>
         </VStack>
         <HStack gap={3} wrap="wrap">
-          <Button label="Kaydet" variant="primary" size="lg" onClick={() => void save()} />
-          <Button label="Vazgeç" variant="secondary" size="lg" onClick={onDone} />
+          <Button label={tx('Kaydet')} variant="primary" size="lg" onClick={() => void save()} />
+          <Button label={tx('Vazgeç')} variant="secondary" size="lg" onClick={onDone} />
           {profile && profile.id !== MAIN_PROFILE_ID && (
             <Button
-              label={confirmDelete ? 'Evet, profili ve verilerini sil' : 'Profili sil'}
+              label={confirmDelete ? tx('Evet, profili ve verilerini sil') : tx('Profili sil')}
               variant="destructive"
               size="lg"
               icon={<Icon icon={Trash} />}
@@ -269,7 +270,7 @@ function ProfileEditor({profile, onDone}: {profile: Profile | null; onDone: () =
         </HStack>
         {confirmDelete && (
           <Text color="secondary">
-            Bu profilin izleme geçmişi, listeleri ve favorileri silinir. Geri alınamaz.
+            {tx('Bu profilin izleme geçmişi, listeleri ve favorileri silinir. Geri alınamaz.')}
           </Text>
         )}
       </VStack>
@@ -307,11 +308,11 @@ function PinPrompt({profile, reason, onOk, onCancel}: {profile: Profile; reason:
       <VStack gap={5} width={360} maxWidth="100%" hAlign="center">
         <Icon icon={Lock} size="lg" color="secondary" />
         <Heading level={1} type="display-3">
-          PIN gir
+          {tx('PIN gir')}
         </Heading>
         <Text color="secondary">{reason}</Text>
         <TextInput
-          label={`${profile.name} profilinin PIN’i`}
+          label={tx('{0} profilinin PIN’i', profile.name)}
           type="password"
           inputMode="numeric"
           size="lg"
@@ -322,11 +323,11 @@ function PinPrompt({profile, reason, onOk, onCancel}: {profile: Profile; reason:
             setIsWrong(false);
           }}
           onEnter={() => void check()}
-          status={isWrong ? {type: 'error', message: 'PIN yanlış'} : undefined}
+          status={isWrong ? {type: 'error', message: tx('PIN yanlış')} : undefined}
         />
         <HStack gap={3}>
-          <Button label="Devam" variant="primary" size="lg" isDisabled={pin.length < 4} onClick={() => void check()} />
-          <Button label="Vazgeç" variant="secondary" size="lg" onClick={onCancel} />
+          <Button label={tx('Devam')} variant="primary" size="lg" isDisabled={pin.length < 4} onClick={() => void check()} />
+          <Button label={tx('Vazgeç')} variant="secondary" size="lg" onClick={onCancel} />
         </HStack>
       </VStack>
     </Center>
@@ -370,10 +371,10 @@ export function ProfileGate({children}: {children: () => ReactNode}) {
   // Profilleri yönetmek (sınırları değiştirmek, profil eklemek) PIN'li ilk profilin PIN'ini ister.
   const guardian = profiles.find(p => p.pin) ?? null;
   const guarded = (then: () => void) =>
-    guardian ? setAsking({profile: guardian, reason: 'Profilleri yönetmek için ebeveyn PIN’i gerekli.', then}) : then();
+    guardian ? setAsking({profile: guardian, reason: tx('Profilleri yönetmek için ebeveyn PIN’i gerekli.'), then}) : then();
   const enter = (profile: Profile) =>
     profile.pin
-      ? setAsking({profile, reason: `${profile.name} profili PIN ile korunuyor.`, then: () => selectProfile(profile.id)})
+      ? setAsking({profile, reason: tx('{0} profili PIN ile korunuyor.', profile.name), then: () => selectProfile(profile.id)})
       : selectProfile(profile.id);
 
   if (editing) {
@@ -390,16 +391,16 @@ export function ProfileGate({children}: {children: () => ReactNode}) {
       <VStack gap={isPhone ? 6 : 10} hAlign="center">
         <VStack gap={2} hAlign="center">
           <Heading level={1} type="display-2">
-            {isManaging ? 'Profilleri yönet' : 'Kim izliyor?'}
+            {isManaging ? tx('Profilleri yönet') : tx('Kim izliyor?')}
           </Heading>
-          {isManaging && <Text color="secondary">Düzenlemek istediğin profili seç.</Text>}
+          {isManaging && <Text color="secondary">{tx('Düzenlemek istediğin profili seç.')}</Text>}
         </VStack>
         <HStack gap={isPhone ? 4 : 6} wrap="wrap" hAlign="center">
           {profiles.map(profile => (
             <ProfileTile
               key={profile.id}
               size={tile}
-              label={isManaging ? `${profile.name} profilini düzenle` : `${profile.name} olarak izle`}
+              label={isManaging ? tx('{0} profilini düzenle', profile.name) : tx('{0} olarak izle', profile.name)}
               name={profile.name}
               image={<AvatarImage style={profile.avatarStyle} seed={profile.avatarSeed} alt="" />}
               badge={
@@ -414,9 +415,9 @@ export function ProfileGate({children}: {children: () => ReactNode}) {
           ))}
           {profiles.length < MAX_PROFILES && (
             <ProfileTile
-              label="Profil ekle"
+              label={tx('Profil ekle')}
               size={tile}
-              name="Profil ekle"
+              name={tx('Profil ekle')}
               image={
                 <Center>
                   <Icon icon={Plus} size="lg" color="secondary" />
@@ -427,7 +428,7 @@ export function ProfileGate({children}: {children: () => ReactNode}) {
           )}
         </HStack>
         <Button
-          label={isManaging ? 'Bitti' : 'Profilleri yönet'}
+          label={isManaging ? tx('Bitti') : tx('Profilleri yönet')}
           variant={isManaging ? 'primary' : 'secondary'}
           size="lg"
           onClick={() => (isManaging ? setIsManaging(false) : guarded(() => setIsManaging(true)))}

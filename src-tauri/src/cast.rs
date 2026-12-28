@@ -12,13 +12,14 @@
 
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, Mutex};
 use tokio_rustls::rustls;
 
@@ -266,8 +267,9 @@ fn decode(buf: &[u8]) -> Option<Incoming> {
             }
             2 => {
                 let len = get_varint(buf, &mut pos)? as usize;
-                let bytes = buf.get(pos..pos + len)?;
-                pos += len;
+                let end = pos.checked_add(len)?;
+                let bytes = buf.get(pos..end)?;
+                pos = end;
                 match key >> 3 {
                     4 => namespace = String::from_utf8_lossy(bytes).into_owned(),
                     6 => payload = String::from_utf8_lossy(bytes).into_owned(),
@@ -359,7 +361,7 @@ async fn connect_tls(host: &str, port: u16) -> Result<TlsStream, String> {
         .map_err(|e| format!("Televizyonla güvenli bağlantı kurulamadı: {e}"))
 }
 
-async fn read_message(stream: &mut TlsStream) -> Result<Incoming, String> {
+async fn read_message(stream: &mut (impl AsyncRead + Unpin)) -> Result<Incoming, String> {
     let mut len = [0u8; 4];
     stream
         .read_exact(&mut len)
@@ -377,7 +379,12 @@ async fn read_message(stream: &mut TlsStream) -> Result<Incoming, String> {
     decode(&buf).ok_or_else(|| "çözülemeyen mesaj".into())
 }
 
-async fn send(stream: &mut TlsStream, dest: &str, ns: &str, payload: Value) -> Result<(), String> {
+async fn send(
+    stream: &mut (impl AsyncWrite + Unpin),
+    dest: &str,
+    ns: &str,
+    payload: Value,
+) -> Result<(), String> {
     stream
         .write_all(&encode(SENDER, dest, ns, &payload.to_string()))
         .await
@@ -395,8 +402,15 @@ pub enum Command {
 }
 
 struct Session {
+    /// Tells a session that is still closing apart from the one that replaced it.
+    id: u64,
     commands: mpsc::UnboundedSender<Command>,
 }
+
+static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
+/// The TV answers a ping every 5 s; after this much silence it is gone
+/// (unplugged, off the network): TCP alone would take minutes to notice.
+const SILENCE_LIMIT: Duration = Duration::from_secs(20);
 
 static SESSION: Lazy<Mutex<Option<Session>>> = Lazy::new(|| Mutex::new(None));
 static STATUS: Lazy<Arc<Mutex<CastStatus>>> =
@@ -431,7 +445,7 @@ pub async fn play(device: CastDevice, req: LoadRequest) -> Result<(), String> {
     .await?;
 
     // Wait for the media receiver app to come up and tell us where to talk to it.
-    let transport = tokio::time::timeout(Duration::from_secs(20), async {
+    let (transport, app_session) = tokio::time::timeout(Duration::from_secs(20), async {
         loop {
             let msg = read_message(&mut stream).await?;
             match msg.namespace.as_str() {
@@ -446,9 +460,10 @@ pub async fn play(device: CastDevice, req: LoadRequest) -> Result<(), String> {
                                 .find(|a| a["appId"] == DEFAULT_RECEIVER)
                                 .cloned()
                         });
-                    if let Some(t) = app.and_then(|a| a["transportId"].as_str().map(str::to_string))
-                    {
-                        return Ok::<String, String>(t);
+                    let transport = app.as_ref().and_then(|a| a["transportId"].as_str());
+                    if let (Some(a), Some(t)) = (&app, transport) {
+                        let session = a["sessionId"].as_str().unwrap_or(t);
+                        return Ok::<_, String>((t.to_string(), session.to_string()));
                     }
                 }
                 NS_RECEIVER if msg.payload["type"] == "LAUNCH_ERROR" => {
@@ -494,103 +509,160 @@ pub async fn play(device: CastDevice, req: LoadRequest) -> Result<(), String> {
     )
     .await?;
 
-    *STATUS.lock().await = CastStatus {
-        active: true,
-        device: device.name.clone(),
-        title: req.title.clone(),
-        ..Default::default()
-    };
     let (tx, rx) = mpsc::unbounded_channel();
-    *SESSION.lock().await = Some(Session { commands: tx });
-    tokio::spawn(run_session(stream, transport, rx));
+    let id = begin_session(tx, &device.name, &req.title).await;
+    tokio::spawn(run_session(stream, id, transport, app_session, rx));
     Ok(())
 }
 
-/// Answers heartbeats, forwards commands and keeps `STATUS` current until the session ends.
-async fn run_session(
-    mut stream: TlsStream,
+/// Makes a new session the current one and resets the status.
+async fn begin_session(commands: mpsc::UnboundedSender<Command>, device: &str, title: &str) -> u64 {
+    let id = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
+    let mut session = SESSION.lock().await;
+    *session = Some(Session { id, commands });
+    *STATUS.lock().await = CastStatus {
+        active: true,
+        device: device.to_string(),
+        title: title.to_string(),
+        ..Default::default()
+    };
+    id
+}
+
+/// Changes the status, unless another session has taken over since.
+async fn update_status(id: u64, change: impl FnOnce(&mut CastStatus)) {
+    let session = SESSION.lock().await;
+    if session.as_ref().is_some_and(|s| s.id == id) {
+        change(&mut *STATUS.lock().await);
+    }
+}
+
+/// Marks session `id` as over, unless another one has taken over since.
+async fn end_session(id: u64, error: Option<String>) {
+    let mut session = SESSION.lock().await;
+    if session.as_ref().is_some_and(|s| s.id == id) {
+        *session = None;
+        let mut s = STATUS.lock().await;
+        s.active = false;
+        s.error = error;
+    }
+}
+
+/// Runs the session until the TV or the user ends it.
+async fn run_session<S>(
+    stream: S,
+    id: u64,
     transport: String,
+    app_session: String,
+    commands: mpsc::UnboundedReceiver<Command>,
+) where
+    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    // Messages are read in a task of their own. Reading one takes several
+    // steps, and a timer or command arriving in between would drop a half-read
+    // message and leave the stream out of step.
+    let (mut reader, writer) = tokio::io::split(stream);
+    let (tx, incoming) = mpsc::channel(32);
+    let reading = tokio::spawn(async move {
+        while let Ok(msg) = read_message(&mut reader).await {
+            if tx.send(msg).await.is_err() {
+                return;
+            }
+        }
+    });
+    let error = drive_session(writer, id, &transport, &app_session, incoming, commands).await;
+    reading.abort();
+    end_session(id, error).await;
+}
+
+/// Answers heartbeats, forwards commands and keeps `STATUS` current. Returns
+/// when the session is over, with the reason when it ended on its own.
+async fn drive_session(
+    mut stream: impl AsyncWrite + Unpin,
+    id: u64,
+    transport: &str,
+    app_session: &str,
+    mut incoming: mpsc::Receiver<Incoming>,
     mut commands: mpsc::UnboundedReceiver<Command>,
-) {
+) -> Option<String> {
+    let lost = || Some("Televizyonla bağlantı koptu".to_string());
     let mut media_session: Option<i64> = None;
     let mut request_id = 10;
     let mut ping = tokio::time::interval(Duration::from_secs(5));
     let mut poll = tokio::time::interval(Duration::from_secs(2));
     let mut loaded = false;
-    let end = |error: Option<String>| async move {
-        let mut s = STATUS.lock().await;
-        s.active = false;
-        s.error = error;
-        *SESSION.lock().await = None;
-    };
+    let mut last_heard = Instant::now();
     loop {
         tokio::select! {
-            msg = read_message(&mut stream) => {
-                let Ok(msg) = msg else { end(Some("Televizyonla bağlantı koptu".into())).await; return };
+            msg = incoming.recv() => {
+                let Some(msg) = msg else { return lost() };
+                last_heard = Instant::now();
                 match msg.namespace.as_str() {
                     NS_HEARTBEAT if msg.payload["type"] == "PING" => {
                         let _ = send(&mut stream, RECEIVER, NS_HEARTBEAT, json!({"type": "PONG"})).await;
                     }
                     NS_MEDIA => match msg.payload["type"].as_str() {
                         Some("MEDIA_STATUS") => {
-                            if let Some(st) = msg.payload["status"].as_array().and_then(|a| a.first()) {
-                                media_session = st["mediaSessionId"].as_i64().or(media_session);
-                                let state = st["playerState"].as_str().unwrap_or("").to_string();
-                                let mut s = STATUS.lock().await;
+                            let Some(st) = msg.payload["status"].as_array().and_then(|a| a.first()) else {
+                                continue;
+                            };
+                            media_session = st["mediaSessionId"].as_i64().or(media_session);
+                            let state = st["playerState"].as_str().unwrap_or("").to_string();
+                            let is_over = state == "IDLE" && loaded;
+                            loaded |= state != "IDLE";
+                            update_status(id, |s| {
                                 if let Some(t) = st["currentTime"].as_f64() { s.position = t; }
                                 if let Some(d) = st["media"]["duration"].as_f64() { s.duration = d; }
-                                if state == "IDLE" && loaded {
-                                    let reason = st["idleReason"].as_str().unwrap_or("");
-                                    drop(s);
-                                    end(match reason {
-                                        "ERROR" => Some("Televizyon bu yayını oynatamadı".into()),
-                                        _ => None,
-                                    }).await;
-                                    return;
-                                }
-                                if state != "IDLE" { loaded = true; }
-                                s.state = state;
+                                if !is_over { s.state = state; }
+                            }).await;
+                            if is_over {
+                                return (st["idleReason"] == "ERROR")
+                                    .then(|| "Televizyon bu yayını oynatamadı".to_string());
                             }
                         }
                         Some("LOAD_FAILED") | Some("LOAD_CANCELLED") | Some("INVALID_REQUEST") => {
-                            end(Some("Televizyon bu yayını açamadı".into())).await;
-                            return;
+                            return Some("Televizyon bu yayını açamadı".into());
                         }
                         _ => {}
                     },
-                    NS_CONNECTION if msg.payload["type"] == "CLOSE" => {
-                        end(None).await;
-                        return;
-                    }
+                    NS_CONNECTION if msg.payload["type"] == "CLOSE" => return None,
                     _ => {}
                 }
             }
             cmd = commands.recv() => {
-                let Some(cmd) = cmd else { return };
-                let Some(id) = media_session else { continue };
                 request_id += 1;
-                let payload = match cmd {
-                    Command::Play => json!({"type": "PLAY", "mediaSessionId": id, "requestId": request_id}),
-                    Command::Pause => json!({"type": "PAUSE", "mediaSessionId": id, "requestId": request_id}),
-                    Command::Seek(t) => json!({"type": "SEEK", "mediaSessionId": id, "requestId": request_id, "currentTime": t}),
-                    Command::Stop => {
-                        let _ = send(&mut stream, &transport, NS_MEDIA, json!({"type": "STOP", "mediaSessionId": id, "requestId": request_id})).await;
+                let (action, seconds) = match cmd {
+                    Some(Command::Play) => ("PLAY", None),
+                    Some(Command::Pause) => ("PAUSE", None),
+                    Some(Command::Seek(t)) => ("SEEK", Some(t)),
+                    Some(Command::Stop) | None => {
+                        // Before the video has loaded there is no media session to
+                        // stop yet: the receiver app itself is closed instead.
+                        let _ = match media_session {
+                            Some(m) => send(&mut stream, transport, NS_MEDIA, json!({"type": "STOP", "mediaSessionId": m, "requestId": request_id})).await,
+                            None => send(&mut stream, RECEIVER, NS_RECEIVER, json!({"type": "STOP", "sessionId": app_session, "requestId": request_id})).await,
+                        };
                         let _ = send(&mut stream, RECEIVER, NS_CONNECTION, json!({"type": "CLOSE"})).await;
-                        end(None).await;
-                        return;
+                        return None;
                     }
                 };
-                let _ = send(&mut stream, &transport, NS_MEDIA, payload).await;
+                let Some(m) = media_session else { continue };
+                let mut payload = json!({"type": action, "mediaSessionId": m, "requestId": request_id});
+                if let Some(t) = seconds {
+                    payload["currentTime"] = json!(t);
+                }
+                let _ = send(&mut stream, transport, NS_MEDIA, payload).await;
             }
             _ = ping.tick() => {
-                if send(&mut stream, RECEIVER, NS_HEARTBEAT, json!({"type": "PING"})).await.is_err() {
-                    end(Some("Televizyonla bağlantı koptu".into())).await;
-                    return;
+                if last_heard.elapsed() > SILENCE_LIMIT
+                    || send(&mut stream, RECEIVER, NS_HEARTBEAT, json!({"type": "PING"})).await.is_err()
+                {
+                    return lost();
                 }
             }
             _ = poll.tick() => {
                 request_id += 1;
-                let _ = send(&mut stream, &transport, NS_MEDIA, json!({"type": "GET_STATUS", "requestId": request_id})).await;
+                let _ = send(&mut stream, transport, NS_MEDIA, json!({"type": "GET_STATUS", "requestId": request_id})).await;
             }
         }
     }
@@ -608,9 +680,10 @@ pub async fn command(cmd: Command) -> Result<(), String> {
 }
 
 pub async fn stop() {
-    let session = SESSION.lock().await.take();
-    if let Some(s) = session {
+    let mut session = SESSION.lock().await;
+    if let Some(s) = session.take() {
         let _ = s.commands.send(Command::Stop);
+        STATUS.lock().await.active = false;
     }
 }
 
@@ -635,5 +708,84 @@ mod tests {
         let msg = decode(&framed[4..]).unwrap();
         assert_eq!(msg.namespace, NS_RECEIVER);
         assert_eq!(msg.payload["type"], "GET_STATUS");
+    }
+
+    #[test]
+    fn broken_length_is_refused() {
+        // Field 4, length 2^63: must not overflow.
+        let mut msg = Vec::new();
+        put_varint(&mut msg, (4 << 3) | 2);
+        put_varint(&mut msg, u64::MAX);
+        assert!(decode(&msg).is_none());
+    }
+
+    /// The next message the fake TV gets in namespace `ns`.
+    async fn next_in(tv: &mut (impl AsyncRead + Unpin), ns: &str) -> Value {
+        loop {
+            let msg = read_message(tv).await.unwrap();
+            if msg.namespace == ns && msg.payload["type"] != "GET_STATUS" {
+                return msg.payload;
+            }
+        }
+    }
+
+    // One test: the session and its status are shared by the whole process.
+    #[tokio::test]
+    async fn session_life() {
+        async fn start() -> (tokio::io::DuplexStream, tokio::task::JoinHandle<()>) {
+            let (app, tv) = tokio::io::duplex(64 * 1024);
+            let (tx, rx) = mpsc::unbounded_channel();
+            let id = begin_session(tx, "Salon", "Sintel").await;
+            let run = tokio::spawn(run_session(app, id, "t-1".into(), "s-1".into(), rx));
+            (tv, run)
+        }
+
+        // Stop before the video has loaded closes the receiver app.
+        let (mut tv, run) = start().await;
+        command(Command::Stop).await.unwrap();
+        let sent = next_in(&mut tv, NS_RECEIVER).await;
+        assert_eq!(sent["type"], "STOP");
+        assert_eq!(sent["sessionId"], "s-1");
+        run.await.unwrap();
+        assert!(!status().await.active);
+        assert!(command(Command::Play).await.is_err());
+
+        // A message that arrives in pieces survives the timers in between.
+        let (mut tv, run) = start().await;
+        let playing = encode(
+            RECEIVER,
+            SENDER,
+            NS_MEDIA,
+            r#"{"type":"MEDIA_STATUS","status":[{"mediaSessionId":7,"playerState":"PLAYING","currentTime":42.5,"media":{"duration":900}}]}"#,
+        );
+        tv.write_all(&playing[..30]).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(2100)).await;
+        tv.write_all(&playing[30..]).await.unwrap();
+        for _ in 0..100 {
+            if status().await.state == "PLAYING" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let now = status().await;
+        assert_eq!((now.position, now.duration), (42.5, 900.0));
+        command(Command::Seek(60.0)).await.unwrap();
+        let seek = next_in(&mut tv, NS_MEDIA).await;
+        assert_eq!(
+            (&seek["type"], &seek["mediaSessionId"]),
+            (&json!("SEEK"), &json!(7))
+        );
+
+        // Replacing a session: the old one closing leaves the new one alone.
+        stop().await;
+        let (tv2, run2) = start().await;
+        run.await.unwrap();
+        assert!(status().await.active);
+
+        // The TV going away is reported.
+        drop(tv2);
+        run2.await.unwrap();
+        let gone = status().await;
+        assert!(!gone.active && gone.error.is_some());
     }
 }

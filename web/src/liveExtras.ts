@@ -76,6 +76,7 @@ export interface Reminder {
 export const LIVE_REMINDERS_KEY = 'ozgurceizle.liveReminders.v1';
 /** Program başlamadan bu kadar önce haber verilir (saniye). */
 const LEAD_SECONDS = 5 * 60;
+const MAX_REMINDERS = 50;
 
 const reminders = listStore<Reminder>(
   LIVE_REMINDERS_KEY,
@@ -98,8 +99,10 @@ export function toggleReminder(reminder: Reminder): boolean {
     reminders.set(list.filter(r => !same(r, reminder)));
     return false;
   }
-  reminders.set([...list, reminder].sort((a, b) => a.start - b.start).slice(-50));
-  return true;
+  // Sınır dolunca en uzaktaki düşer; `slice(-50)` en yakın hatırlatıcıyı siliyordu.
+  const next = [...list, reminder].sort((a, b) => a.start - b.start).slice(0, MAX_REMINDERS);
+  reminders.set(next);
+  return next.includes(reminder);
 }
 
 /** Vakti gelen hatırlatıcılar (listeden düşer); geçmişte kalanlar sessizce silinir. */

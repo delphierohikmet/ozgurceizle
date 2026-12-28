@@ -3,9 +3,11 @@
  * sayılmaz) gün gün ve başlık başlık cihazda tutulur. Tür bilgisi henüz
  * olmadığından film / dizi / canlı TV ayrımı ve en çok izlenenler gösterilir.
  */
+import {recordOf} from './storage';
 import {useSyncExternalStore} from 'react';
 
 import {readStorage, writeStorage} from './player/playerUtils';
+import {tx} from './tx';
 
 const STORAGE_KEY = 'ozgurceizle.stats.v1';
 const FLUSH_MS = 10_000;
@@ -31,7 +33,7 @@ let store: StatsStore = readStorage<StatsStore>(
   STORAGE_KEY,
   raw => {
     const v = JSON.parse(raw) as Partial<StatsStore> | null;
-    return v && typeof v === 'object' ? {days: v.days ?? {}, titles: v.titles ?? {}} : undefined;
+    return {days: recordOf(v?.days, 'object'), titles: recordOf(v?.titles, 'object')};
   },
   {days: {}, titles: {}},
 );
@@ -111,7 +113,9 @@ export interface StatsSummary {
 export function summarize(s: StatsStore, now = new Date()): StatsSummary {
   const sum = (d: DayTotals) => d.movie + d.series + d.live;
   const today = dayKey(now);
-  const weekAgo = dayKey(new Date(now.getTime() - 6 * 86_400_000));
+  // Takvim günüyle geri gidilir: yaz saati geçişinde bir gün 23 ya da 25 saattir.
+  const daysAgo = (n: number) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  const weekAgo = daysAgo(6);
   const monthPrefix = today.slice(0, 7);
   let week = 0;
   let month = 0;
@@ -127,7 +131,7 @@ export function summarize(s: StatsStore, now = new Date()): StatsSummary {
     byKind.live += totals.live;
   }
   const recent = Array.from({length: 14}, (_, i) => {
-    const day = dayKey(new Date(now.getTime() - (13 - i) * 86_400_000));
+    const day = daysAgo(13 - i);
     return {day, seconds: s.days[day] ? sum(s.days[day]) : 0};
   });
   const top = Object.entries(s.titles)
@@ -140,10 +144,10 @@ export function summarize(s: StatsStore, now = new Date()): StatsSummary {
 /** 5400 → "1 sa 30 dk", 900 → "15 dk". */
 export function durationLabel(seconds: number): string {
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} dk`;
+  if (minutes < 60) return tx('{0} dk', minutes);
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m ? `${h} sa ${m} dk` : `${h} sa`;
+  return m ? tx('{0} sa {1} dk', h, m) : tx('{0} sa', h);
 }
 
 /** Bugün izlenen toplam süre (saniye); henüz yazılmamış son birkaç saniye dahil. */

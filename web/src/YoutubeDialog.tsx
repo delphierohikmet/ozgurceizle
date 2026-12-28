@@ -4,6 +4,7 @@ import {Link} from '@astryxdesign/core/Link';
 import {Text} from '@astryxdesign/core/Text';
 
 import type {YoutubeVideo} from './youtube';
+import {tx} from './tx';
 import styles from './detail.module.css';
 
 /**
@@ -24,9 +25,9 @@ export function YoutubeDialog({video, onClose}: {video: YoutubeVideo; onClose: (
       />
       <HStack gap={2} padding={2} hAlign="end">
         <Text type="supporting" color="secondary">
-          Video açılmıyorsa:{' '}
+          {tx('Video açılmıyorsa:')}{' '}
           <Link href={`https://www.youtube.com/watch?v=${video.id}`} isExternalLink target="_blank">
-            YouTube’da aç
+            {tx('YouTube’da aç')}
           </Link>
         </Text>
       </HStack>

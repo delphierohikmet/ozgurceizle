@@ -154,6 +154,47 @@ pub fn stream_client() -> &'static reqwest::Client {
     &STREAM_CLIENT
 }
 
+tokio::task_local! {
+    /// The `User-Agent` a playlist asks for its channel (`with_user_agent`).
+    static TASK_USER_AGENT: Option<String>;
+}
+
+/// Runs a download or recording whose requests carry `user_agent`; `None` or
+/// empty keeps the app's own. Holds within this task, not in ones it spawns.
+pub async fn with_user_agent<F: std::future::Future>(
+    user_agent: Option<String>,
+    work: F,
+) -> F::Output {
+    let user_agent = user_agent.filter(|ua| !ua.trim().is_empty());
+    TASK_USER_AGENT.scope(user_agent, work).await
+}
+
+/// Adds the task's `User-Agent`, if it has one.
+pub fn apply_user_agent(req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    match TASK_USER_AGENT.try_with(Clone::clone) {
+        Ok(Some(ua)) => req.header(reqwest::header::USER_AGENT, ua),
+        _ => req,
+    }
+}
+
+/// Ağ hatasının kullanıcıya gösterilecek kısa hâli. reqwest'in kendi metni adresi de
+/// yazar; Xtream adresinde kullanıcı adı ve şifre, indirme adresinde jeton bulunur.
+pub fn error_text(e: reqwest::Error) -> String {
+    if e.is_timeout() {
+        "sunucu zamanında yanıt vermedi".into()
+    } else if e.is_connect() {
+        "sunucuya bağlanılamadı".into()
+    } else if e.is_redirect() {
+        "sunucu sürekli yönlendiriyor".into()
+    } else if e.is_decode() {
+        "yanıt okunamadı".into()
+    } else if e.is_body() {
+        "bağlantı yarıda kesildi".into()
+    } else {
+        e.without_url().to_string()
+    }
+}
+
 pub async fn get_html(url: &str, referer: Option<&str>) -> Option<String> {
     get_with_headers(url, &[], referer).await
 }
@@ -2218,6 +2259,22 @@ fn parse_videopark_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn error_text_hides_credentials() {
+        // Kapalı kapı: bağlantı hemen reddedilir.
+        let url = "http://127.0.0.1:9/player_api.php?username=ali&password=gizli";
+        let err = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .get(url)
+            .send()
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("gizli"));
+        assert_eq!(error_text(err), "sunucuya bağlanılamadı");
+    }
 
     fn encode_rapidvid_av(plain: &str) -> String {
         let step1 = STANDARD_NO_PAD.encode(plain.as_bytes());

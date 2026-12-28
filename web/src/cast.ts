@@ -9,7 +9,9 @@
 import {useEffect, useSyncExternalStore} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 
+import {errorText} from './api';
 import {readStorage, writeStorage} from './player/playerUtils';
+import {uiLocale} from './tx';
 
 export interface CastDevice {
   id: string;
@@ -152,9 +154,7 @@ interface TvPageSettings {
 
 function newCode(): string {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-  let out = '';
-  for (let i = 0; i < 6; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
-  return out;
+  return Array.from(crypto.getRandomValues(new Uint32Array(6)), n => chars[n % chars.length]).join('');
 }
 
 let tvSettings: TvPageSettings = readStorage<TvPageSettings>(
@@ -187,9 +187,9 @@ export async function setTvPageEnabled(enabled: boolean): Promise<void> {
     return;
   }
   try {
-    publishTv({url: await invoke<string>('tv_page_start', {code: tvSettings.code}), error: null});
+    publishTv({url: await invoke<string>('tv_page_start', {code: tvSettings.code, lang: uiLocale() === 'tr-TR' ? 'tr' : 'en'}), error: null});
   } catch (err) {
-    publishTv({error: String(err)});
+    publishTv({error: errorText(err)});
   }
 }
 

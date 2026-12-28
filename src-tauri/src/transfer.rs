@@ -13,13 +13,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{ConnectInfo, Path, State};
 use axum::http::StatusCode;
 use axum::routing::post;
 use axum::Router;
 use once_cell::sync::Lazy;
 use serde::Serialize;
 use tokio::sync::{oneshot, Mutex};
+
+use crate::pinguard::{PinGuard, Verdict};
 
 const PORT_BASE: u16 = 47100;
 const PORT_SLOTS: u16 = 100;
@@ -37,6 +39,7 @@ pub struct ReceiveInfo {
 
 struct Session {
     pin: String,
+    guard: PinGuard,
     payload: Option<String>,
     stop: Option<oneshot::Sender<()>>,
 }
@@ -68,6 +71,7 @@ fn random_pin() -> String {
 
 async fn accept(
     State(session): State<Arc<Mutex<Option<Session>>>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Path(pin): Path<String>,
     body: Bytes,
 ) -> StatusCode {
@@ -75,8 +79,10 @@ async fn accept(
     let Some(s) = guard.as_mut() else {
         return StatusCode::GONE;
     };
-    if s.pin != pin {
-        return StatusCode::FORBIDDEN;
+    match s.guard.check(peer.ip(), &s.pin, &pin) {
+        Verdict::Ok => {}
+        Verdict::Wrong => return StatusCode::FORBIDDEN,
+        Verdict::Locked => return StatusCode::TOO_MANY_REQUESTS,
     }
     if s.payload.is_some() {
         return StatusCode::CONFLICT;
@@ -115,6 +121,7 @@ pub async fn receive_start() -> Result<ReceiveInfo, String> {
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
     *SESSION.lock().await = Some(Session {
         pin: pin.clone(),
+        guard: PinGuard::default(),
         payload: None,
         stop: Some(stop_tx),
     });
@@ -130,9 +137,12 @@ pub async fn receive_start() -> Result<ReceiveInfo, String> {
                 _ = tokio::time::sleep(LIFETIME) => {},
             }
         };
-        let _ = axum::serve(listener, app)
-            .with_graceful_shutdown(shutdown)
-            .await;
+        let _ = axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(shutdown)
+        .await;
     });
 
     Ok(ReceiveInfo {
@@ -194,6 +204,9 @@ pub async fn send(code: &str, payload: String) -> Result<(), String> {
     match resp.status() {
         s if s.is_success() => Ok(()),
         StatusCode::FORBIDDEN => Err("Kod yanlış".into()),
+        StatusCode::TOO_MANY_REQUESTS => {
+            Err("Çok fazla yanlış kod denendi; alan cihazda yeni kod al".into())
+        }
         StatusCode::CONFLICT | StatusCode::GONE => {
             Err("Bu kod kullanılmış ya da süresi dolmuş; yeni kod al".into())
         }

@@ -1,5 +1,7 @@
 /** Oynatıcıların ortak, React'tan bağımsız yardımcıları. */
 import {scopedKey} from '../profiles';
+import {saveLocal} from '../storage';
+import {tx, uiLocale} from '../tx';
 
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export type PlaybackRate = (typeof PLAYBACK_RATES)[number];
@@ -58,13 +60,27 @@ export function spokenTime(seconds: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   const parts: string[] = [];
-  if (h) parts.push(`${h} saat`);
-  if (m) parts.push(`${m} dakika`);
-  parts.push(`${s} saniye`);
+  if (h) parts.push(tx('{0} saat', h));
+  if (m) parts.push(tx('{0} dakika', m));
+  parts.push(tx('{0} saniye', s));
   return parts.join(' ');
 }
 
 /* -------------------------------------------------------------- WebVTT */
+
+/**
+ * Altyazı dosyasının metni. Eski Türkçe .srt dosyaları çoğunlukla UTF-8 değil
+ * Windows-1254'tür; UTF-8 sanılırsa "ş, ğ, ı" yerine "�" görünür.
+ */
+export function decodeSubtitle(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1254').decode(bytes);
+  }
+}
 
 export interface SubtitleCue { start: number; end: number; text: string }
 
@@ -76,6 +92,22 @@ function parseVttTime(value: string | undefined): number {
   }
   if (parts.length === 2) return Number.parseFloat(parts[0] ?? '') * 60 + Number.parseFloat(parts[1] ?? '');
   return Number.NaN;
+}
+
+const VTT_ENTITIES: Record<string, string> = {amp: '&', lt: '<', gt: '>', nbsp: '\u00a0', lrm: '\u200e', rlm: '\u200f', quot: '"', apos: "'"};
+
+/** WebVTT metnindeki kaçışlar ("Tom &amp; Jerry"); altyazı düz metin çizildiği için burada çözülür. */
+function decodeVttEntities(text: string): string {
+  return text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (whole, dec?: string, hex?: string, name?: string) => {
+    if (name) return VTT_ENTITIES[name.toLowerCase()] ?? whole;
+    const code = dec ? Number(dec) : Number.parseInt(hex ?? '', 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+/** Biçim etiketleri (`<i>`, SRT'den kalan `{\\an8}`) atılmış satır. */
+function plainCueLine(line: string): string {
+  return decodeVttEntities(line.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>|\{\\[^}]*\}/g, '')).trim();
 }
 
 export function parseWebVTT(vttText: string): SubtitleCue[] {
@@ -91,31 +123,47 @@ export function parseWebVTT(vttText: string): SubtitleCue[] {
       const start = parseVttTime(startPart);
       const end = parseVttTime(endPart?.trim().split(' ')[0]);
       i += 1;
-      let text = '';
-      while (i < lines.length && (lines[i] ?? '').trim() !== '') {
-        text += (text ? '\n' : '') + (lines[i] ?? '').replace(/<[^>]*>/g, '').trim();
+      const body: string[] = [];
+      while (i < lines.length && (lines[i] ?? '').trim() !== '' && !(lines[i] ?? '').includes('-->')) {
+        body.push(plainCueLine(lines[i] ?? ''));
         i += 1;
       }
-      if (Number.isFinite(start) && Number.isFinite(end) && text) cues.push({ start, end, text });
+      // Boş satırla ayrılmamış altyazıda sonraki satırın sıra numarası buraya karışır.
+      if ((lines[i] ?? '').includes('-->')) {
+        if (/^\d+$/.test(body[body.length - 1] ?? '')) body.pop();
+        i -= 1;
+      }
+      const text = body.filter(Boolean).join('\n');
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && text) cues.push({ start, end, text });
     }
     i += 1;
   }
-  return cues;
+  return cues.sort((a, b) => a.start - b.start);
 }
 
-/** Sıralı ipucu listesinde ikili arama: timeupdate başına O(log n). */
+/** Üst üste binen satır aranırken geriye bakılan en fazla ipucu. */
+const MAX_OVERLAP = 24;
+
+/**
+ * O anki altyazı; `cues` başlangıca göre sıralıdır (parseWebVTT). Başlamış son
+ * ipucu ikili aramayla bulunur, ondan geriye hâlâ süren satırlar da eklenir:
+ * iki kişi aynı anda konuşurken ikisi de görünür.
+ */
 export function cueAt(cues: SubtitleCue[], time: number): string {
   let low = 0;
   let high = cues.length - 1;
   while (low <= high) {
     const mid = (low + high) >> 1;
-    const cue = cues[mid];
-    if (!cue) break;
-    if (time < cue.start) high = mid - 1;
-    else if (time > cue.end) low = mid + 1;
-    else return cue.text;
+    if ((cues[mid]?.start ?? Infinity) <= time) low = mid + 1;
+    else high = mid - 1;
   }
-  return '';
+  const active: string[] = [];
+  for (let i = high; i >= 0 && i > high - MAX_OVERLAP; i -= 1) {
+    const cue = cues[i];
+    // Aynı satırın iki kez yazıldığı dosyalar var; bir kez gösterilir.
+    if (cue && time < cue.end && !active.includes(cue.text)) active.unshift(cue.text);
+  }
+  return active.join('\n');
 }
 
 /* ------------------------------------------------------------- etiketler */
@@ -140,19 +188,20 @@ const LANGUAGES: Array<[string, string]> = [
 /** "English [Forced]" → "İngilizce · Zorunlu"; "tr" → "Türkçe". */
 export function languageLabel(value: string | undefined): string {
   const raw = String(value || '').trim();
-  const lower = raw.toLocaleLowerCase('tr-TR');
+  // Dil adları İngilizce gelir: Türkçe küçültme "Italian"ı "ıtalian" yapar, eşleşme kaçardı.
+  const lower = raw.toLowerCase();
   const iso = ISO_NAMES[lower];
-  if (iso) return iso;
+  if (iso) return tx(iso);
   const forced = lower.includes('forced');
   const match = LANGUAGES.find(([key]) => lower.includes(key));
-  if (match) return `${match[1]}${forced ? ' · Zorunlu' : ''}`;
-  if (lower.includes('original')) return 'Orijinal dil';
-  if (forced) return 'Zorunlu altyazı';
-  return raw || 'Bilinmeyen';
+  if (match) return `${tx(match[1])}${forced ? ` · ${tx('Zorunlu')}` : ''}`;
+  if (lower.includes('original')) return tx('Orijinal dil');
+  if (forced) return tx('Zorunlu altyazı');
+  return raw || tx('Bilinmeyen');
 }
 
 export function rateLabel(rate: number): string {
-  return rate === 1 ? 'Normal' : `${String(rate).replace('.', ',')}×`;
+  return rate === 1 ? 'Normal' : `${rate.toLocaleString(uiLocale())}×`;
 }
 
 /* ------------------------------------------------------------ yerel ayar */
@@ -167,7 +216,7 @@ export function readStorage<T>(key: string, parse: (raw: string) => T | undefine
 }
 
 export function writeStorage(key: string, value: string): void {
-  try { window.localStorage.setItem(scopedKey(key), value); } catch { /* gizli mod / kota */ }
+  saveLocal(scopedKey(key), value);
 }
 
 /* --------------------------------------------------------- ortam tespiti */

@@ -11,8 +11,9 @@ import {UploadSimple} from '@phosphor-icons/react';
 import type {MediaItem} from './api';
 import {markWatched} from './history';
 import {WATCH_LATER_ID, addToList} from './lists';
-import {fold} from './robot';
 import {setTaste} from './tastes';
+import {titleKey} from './titleKey';
+import {tx} from './tx';
 
 interface Row {
   title: string;
@@ -69,7 +70,9 @@ function readRows(text: string, fileName: string): {rows: Row[]; kind: Kind; sou
     const year = col('year');
     const rating = col('your rating');
     const type = col('title type');
-    const rows = table.slice(1).map(r => {
+    // Bölüm satırları ("TV Episode", örn. "Pilot") aynı adlı bir filmle eşleşmesin.
+    const titles = table.slice(1).filter(r => !/episode|game/i.test(r[type] ?? ''));
+    const rows = titles.map(r => {
       const kind = (r[type] ?? '').toLowerCase();
       return {
         title: r[title] ?? '',
@@ -79,7 +82,7 @@ function readRows(text: string, fileName: string): {rows: Row[]; kind: Kind; sou
       };
     });
     const isRatings = rows.some(r => r.rating !== null);
-    return {rows, kind: isRatings ? 'watched' : 'watchlist', source: isRatings ? 'IMDb puanları' : 'IMDb izleme listesi'};
+    return {rows, kind: isRatings ? 'watched' : 'watchlist', source: isRatings ? tx('IMDb puanları') : tx('IMDb izleme listesi')};
   }
 
   // Letterboxd: Date, Name, Year, Letterboxd URI[, Rating]
@@ -95,12 +98,10 @@ function readRows(text: string, fileName: string): {rows: Row[]; kind: Kind; sou
       type: 'movie' as const,
     }));
     const isWatchlist = name.includes('watchlist');
-    return {rows, kind: isWatchlist ? 'watchlist' : 'watched', source: isWatchlist ? 'Letterboxd izleme listesi' : 'Letterboxd izlenenler'};
+    return {rows, kind: isWatchlist ? 'watchlist' : 'watched', source: isWatchlist ? tx('Letterboxd izleme listesi') : tx('Letterboxd izlenenler')};
   }
   return null;
 }
-
-const cleanTitle = (text: string | null | undefined) => fold(text ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /**
  * Katalog bir kez sadeleştirilmiş başlığa göre dizinlenir; her satır için tüm
@@ -115,14 +116,14 @@ function indexCatalog(catalog: MediaItem[]): Map<string, MediaItem[]> {
     else if (!bucket.includes(item)) bucket.push(item);
   };
   for (const item of catalog) {
-    add(cleanTitle(item.title), item);
-    add(cleanTitle(item.originalTitle), item);
+    add(titleKey(item.title), item);
+    add(titleKey(item.originalTitle), item);
   }
   return index;
 }
 
 function findInCatalog(index: Map<string, MediaItem[]>, row: Row): MediaItem | null {
-  const wanted = cleanTitle(row.title);
+  const wanted = titleKey(row.title);
   if (!wanted) return null;
   return (
     index.get(wanted)?.find(item => {
@@ -158,14 +159,14 @@ export function CsvImportDialog({catalog, onClose}: {catalog: MediaItem[]; onClo
     try {
       text = await file.text();
     } catch {
-      setError('Dosya okunamadı. Başka bir konuma kopyalayıp yeniden dene.');
+      setError(tx('Dosya okunamadı. Başka bir konuma kopyalayıp yeniden dene.'));
       return;
     } finally {
       setIsBusy(false);
     }
     const parsed = readRows(text, file.name);
     if (!parsed) {
-      setError('Bu dosya tanınmadı. Letterboxd’den “watchlist.csv”, “watched.csv”, “ratings.csv” ya da IMDb’den dışa aktarılan CSV olmalı.');
+      setError(tx('Bu dosya tanınmadı. Letterboxd’den “watchlist.csv”, “watched.csv”, “ratings.csv” ya da IMDb’den dışa aktarılan CSV olmalı.'));
       return;
     }
     let matched = 0;
@@ -195,17 +196,15 @@ export function CsvImportDialog({catalog, onClose}: {catalog: MediaItem[]; onClo
   return (
     <Dialog isOpen width={560} onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="Letterboxd / IMDb içe aktar" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Letterboxd / IMDb içe aktar')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
-                Letterboxd (Ayarlar → Data → Export) ya da IMDb (listede “Export”) dosyasını seç. İzleme listesi
-                “İzlenecekler” listene eklenir; izlenenler izlendi olarak işaretlenir, yüksek puan verdiklerin “beğendim”,
-                düşük puan verdiklerin “beğenmedim” sayılır ve öneriler buna göre şekillenir.
+                {tx('Letterboxd (Ayarlar → Data → Export) ya da IMDb (listede “Export”) dosyasını seç. İzleme listesi “İzlenecekler” listene eklenir; izlenenler izlendi olarak işaretlenir, yüksek puan verdiklerin “beğendim”, düşük puan verdiklerin “beğenmedim” sayılır ve öneriler buna göre şekillenir.')}
               </Text>
               <Text type="supporting" color="secondary">
-                Yalnızca şu an katalogda bulunan yapımlar eşleşir ({catalog.length} içerik). Dosya cihazından çıkmaz.
+                {tx('Yalnızca şu an katalogda bulunan yapımlar eşleşir (')}{catalog.length} {tx('içerik). Dosya cihazından çıkmaz.')}
               </Text>
               <input
                 ref={input}
@@ -219,22 +218,22 @@ export function CsvImportDialog({catalog, onClose}: {catalog: MediaItem[]; onClo
               />
               <HStack>
                 <Button
-                  label="CSV dosyası seç"
+                  label={tx('CSV dosyası seç')}
                   variant="primary"
                   icon={<Icon icon={UploadSimple} />}
                   isDisabled={catalog.length === 0 || isBusy}
                   onClick={() => input.current?.click()}
                 />
               </HStack>
-              {error && <Banner status="error" title="İçe aktarılamadı" description={error} collapsible={false} />}
+              {error && <Banner status="error" title={tx('İçe aktarılamadı')} description={error} collapsible={false} />}
               {result && (
                 <Banner
                   status={result.matched > 0 ? 'success' : 'warning'}
-                  title={`${result.source}: ${result.total} satırdan ${result.matched} tanesi katalogda bulundu`}
+                  title={tx('{0}: {1} satırdan {2} tanesi katalogda bulundu', result.source, result.total, result.matched)}
                   description={
                     result.kind === 'watchlist'
-                      ? `${result.matched} içerik “İzlenecekler” listesine eklendi.`
-                      : `${result.matched} içerik izlendi olarak işaretlendi; ${result.liked} beğenildi, ${result.disliked} beğenilmedi.`
+                      ? tx('{0} içerik “İzlenecekler” listesine eklendi.', result.matched)
+                      : tx('{0} içerik izlendi olarak işaretlendi; {1} beğenildi, {2} beğenilmedi.', result.matched, result.liked, result.disliked)
                   }
                   collapsible={false}
                 />
@@ -245,7 +244,7 @@ export function CsvImportDialog({catalog, onClose}: {catalog: MediaItem[]; onClo
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Kapat" variant="secondary" onClick={onClose} />
+              <Button label={tx('Kapat')} variant="secondary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

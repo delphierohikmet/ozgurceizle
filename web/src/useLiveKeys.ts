@@ -8,6 +8,7 @@ import {useEffect} from 'react';
 
 import type {LiveChannel} from './api';
 import {channelByNumber, previousLive, recordLivePlay} from './liveChannels';
+import {tx} from './tx';
 
 const NUMBER_DELAY_MS = 2000;
 
@@ -48,14 +49,14 @@ export function useLiveKeys(
         e.preventDefault();
         e.stopPropagation();
         typed = (typed + e.key).slice(-4);
-        showToast({body: `Kanal ${typed}`, uniqueID: 'live-number'});
+        showToast({body: tx('Kanal {0}', typed), uniqueID: 'live-number'});
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
           const n = Number(typed);
           typed = '';
           const target = channelByNumber(list, n);
           if (target) playLive(target, list);
-          else showToast({body: `${n} numaralı kanal yok`, uniqueID: 'live-number'});
+          else showToast({body: tx('{0} numaralı kanal yok', n), uniqueID: 'live-number'});
         }, NUMBER_DELAY_MS);
       } else if (e.key === 'Backspace' || e.key === 'MediaLast') {
         const prev = previousLive();

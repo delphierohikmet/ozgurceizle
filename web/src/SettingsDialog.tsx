@@ -38,10 +38,12 @@ import {
   requestDeviceCode,
   setTraktClientId,
   setTraktClientSecret,
+  setTraktScrobble,
   useTraktState,
 } from './trakt';
 import type {TraktDeviceCode} from './trakt';
 import {providerDisplayName} from './sourceNames';
+import {tx} from './tx';
 
 // Ayarlar yeniden açıldığında son bakılan kategoriden devam edilsin.
 const LAST_TAB_KEY = 'ozgurceizle:settings-tab';
@@ -132,7 +134,7 @@ export function SettingsDialog({
       .catch(fallback)
       .finally(() => {
         setSuggestedSite('');
-        setSuggestNote('Öneri formu tarayıcıda açıldı. Göndermek için GitHub hesabınla “Submit” de.');
+        setSuggestNote(tx('Öneri formu tarayıcıda açıldı. Göndermek için GitHub hesabınla “Submit” de.'));
       });
   };
   const contentRef = useRef<HTMLDivElement>(null);
@@ -164,17 +166,17 @@ export function SettingsDialog({
         if (res.status === 'authorized') {
           setDeviceCode(null);
           setTraktError(null);
-          setTraktNote('Trakt hesabı başarıyla bağlandı.');
+          setTraktNote(tx('Trakt hesabı başarıyla bağlandı.'));
           return;
         }
         if (res.status === 'expired') {
           setDeviceCode(null);
-          setTraktError('Doğrulama kodunun süresi doldu. Tekrar dene.');
+          setTraktError(tx('Doğrulama kodunun süresi doldu. Tekrar dene.'));
           return;
         }
         if (res.status === 'denied') {
           setDeviceCode(null);
-          setTraktError('Trakt bağlantısı reddedildi.');
+          setTraktError(tx('Trakt bağlantısı reddedildi.'));
           return;
         }
         if (res.status === 'error') {
@@ -220,7 +222,7 @@ export function SettingsDialog({
     try {
       const res = await importTraktLibrary(catalog);
       setTraktNote(
-        `İçe aktarıldı: ${res.watchedMatched}/${res.watchedTotal} izlenen, ${res.watchlistMatched}/${res.watchlistTotal} izleme listesi öğesi eşleşti.`,
+        tx('İçe aktarıldı: {0}/{1} izlenen, {2}/{3} izleme listesi öğesi eşleşti.', res.watchedMatched, res.watchedTotal, res.watchlistMatched, res.watchlistTotal),
       );
     } catch (err) {
       setTraktError(errorText(err));
@@ -260,7 +262,7 @@ export function SettingsDialog({
 
   const section_appearance = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.appearance')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.appearance')}</Heading>
           <Switch
             label={t('settings.advancedMode')}
             description={t('settings.advancedModeDesc')}
@@ -272,7 +274,13 @@ export function SettingsDialog({
             description={t('settings.languageDesc')}
             options={LANGUAGES}
             value={settings.language}
-            onChange={v => updateSettings({language: (v as Language | null) ?? 'tr'})}
+            onChange={v => {
+              const language = (v as Language | null) ?? 'tr';
+              if (language === settings.language) return;
+              updateSettings({language});
+              // Sözlük açılışta yüklenir (boot.ts).
+              window.location.reload();
+            }}
           />
           <Selector
             label={t('settings.theme')}
@@ -312,7 +320,7 @@ export function SettingsDialog({
   );
   const section_playback = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.playback')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.playback')}</Heading>
           <Selector
             label={t('settings.audio')}
             description={t('settings.audioDesc')}
@@ -332,7 +340,7 @@ export function SettingsDialog({
   );
   const section_notify = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.notificationsProfiles')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.notificationsProfiles')}</Heading>
           <Switch
             label={t('settings.notifyNewEpisodes')}
             description={t('settings.notifyNewEpisodesDesc')}
@@ -366,19 +374,19 @@ export function SettingsDialog({
   );
   const section_trakt = (
         <VStack gap={3}>
-          <Heading level={3}>Trakt</Heading>
+          <Heading level={3} accessibilityLevel={2}>Trakt</Heading>
           <Text type="supporting" color="secondary">
-            Trakt hesabını bağlayarak izlediklerini ve izleme listeni içe aktarabilirsin.
+            {tx('Trakt hesabını bağlayarak izlediklerini ve izleme listeni içe aktarabilirsin.')}
           </Text>
           <TextInput
             label="Trakt Client ID"
-            placeholder="Trakt uygulamanızın Client ID değeri"
+            placeholder={tx('Trakt uygulamanızın Client ID değeri')}
             value={trakt.clientId}
             onChange={setTraktClientId}
           />
           <TextInput
-            label="Trakt Client Secret (isteğe bağlı)"
-            placeholder="Uygulama gerektiriyorsa Client Secret"
+            label={tx('Trakt Client Secret (isteğe bağlı)')}
+            placeholder={tx('Uygulama gerektiriyorsa Client Secret')}
             type="password"
             value={trakt.clientSecret}
             onChange={setTraktClientSecret}
@@ -386,8 +394,8 @@ export function SettingsDialog({
           {deviceCode && (
             <Banner
               status="info"
-              title={`Doğrulama kodu: ${deviceCode.userCode}`}
-              description={`Aşağıdaki bağlantıyı açıp bu kodu gir. Onayladığında bağlantı otomatik tamamlanır.`}
+              title={tx('Doğrulama kodu: {0}', deviceCode.userCode)}
+              description={tx('Aşağıdaki bağlantıyı açıp bu kodu gir. Onayladığında bağlantı otomatik tamamlanır.')}
               collapsible={false}
             />
           )}
@@ -396,28 +404,36 @@ export function SettingsDialog({
               <Link href={deviceCode.verificationUrl} target="_blank" isExternalLink>
                 {deviceCode.verificationUrl}
               </Link>
-              <Button label="İptal" variant="ghost" size="sm" onClick={() => setDeviceCode(null)} />
+              <Button label={tx('İptal')} variant="ghost" size="sm" onClick={() => setDeviceCode(null)} />
             </HStack>
           )}
-          {traktError && <Banner status="error" title="Trakt hatası" description={traktError} collapsible={false} />}
+          {traktError && <Banner status="error" title={tx('Trakt hatası')} description={traktError} collapsible={false} />}
           {traktNote && <Banner status="success" title="Trakt" description={traktNote} collapsible={false} />}
+          {trakt.connected && (
+            <Switch
+              label={tx('İzlediklerimi Trakt’a gönder')}
+              description={tx('Bu profilde oynattığın film ve bölümler Trakt hesabına işlenir. Canlı TV gönderilmez.')}
+              value={trakt.scrobble}
+              onChange={setTraktScrobble}
+            />
+          )}
           {trakt.connected ? (
             <HStack gap={2} vAlign="center" wrap="wrap">
               <Button
-                label="Geçmişi içe aktar"
+                label={tx('Geçmişi içe aktar')}
                 variant="primary"
                 size="sm"
                 isLoading={traktImporting}
                 onClick={() => void runTraktImport()}
               />
               <Button
-                label="Bağlantıyı kes"
+                label={tx('Bağlantıyı kes')}
                 variant="ghost"
                 size="sm"
                 onClick={() => {
                   setDeviceCode(null);
                   setTraktError(null);
-                  setTraktNote('Trakt bağlantısı kesildi.');
+                  setTraktNote(tx('Trakt bağlantısı kesildi.'));
                   disconnectTrakt();
                 }}
               />
@@ -425,7 +441,7 @@ export function SettingsDialog({
           ) : (
             <HStack gap={2} vAlign="center" wrap="wrap">
               <Button
-                label="Trakt ile bağlan"
+                label={tx('Trakt ile bağlan')}
                 variant="secondary"
                 size="sm"
                 isLoading={traktBusy}
@@ -438,7 +454,7 @@ export function SettingsDialog({
   );
   const section_sites = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.sites')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.sites')}</Heading>
           <Text type="supporting" color="secondary">
             {t('settings.sitesDesc')}
           </Text>
@@ -449,14 +465,14 @@ export function SettingsDialog({
             onChange={v => updateSettings({showSiteNames: v})}
           />
           <VStack gap={2}>
-            <Heading level={4}>Yeni site öner</Heading>
+            <Heading level={4} accessibilityLevel={3}>{tx('Yeni site öner')}</Heading>
             <Text type="supporting" color="secondary">
-              Her site için ayrı okuma kodu gerekir; önerdiğin site incelenip sonraki bir sürümde eklenir.
+              {tx('Her site için ayrı okuma kodu gerekir; önerdiğin site incelenip sonraki bir sürümde eklenir.')}
             </Text>
             <HStack gap={2} vAlign="center">
               <StackItem size="fill">
               <TextInput
-                label="Site adresi"
+                label={tx('Site adresi')}
                 isLabelHidden
                 placeholder="ornekfilmsitesi.com"
                 value={suggestedSite}
@@ -468,7 +484,7 @@ export function SettingsDialog({
                 width="100%"
               />
               </StackItem>
-              <Button label="Öner" variant="primary" isDisabled={!suggestedSite.trim()} onClick={suggestSite} />
+              <Button label={tx('Öner')} variant="primary" isDisabled={!suggestedSite.trim()} onClick={suggestSite} />
             </HStack>
             {suggestNote && <Text type="supporting" color="secondary">{suggestNote}</Text>}
           </VStack>
@@ -486,7 +502,7 @@ export function SettingsDialog({
   );
   const section_about = (
         <VStack gap={3}>
-          <Heading level={3}>{t('settings.about')}</Heading>
+          <Heading level={3} accessibilityLevel={2}>{t('settings.about')}</Heading>
           <Text>
             {t('settings.aboutTagline')}
           </Text>
@@ -537,9 +553,9 @@ export function SettingsDialog({
       ? [
           {
             id: 'party',
-            label: 'Birlikte İzle',
+            label: tx('Birlikte İzle'),
             icon: UsersThree,
-            description: 'Uzaktaki arkadaşlarınla aynı anda izle: birlikteizlee.com üzerinden, ücretsiz.',
+            description: tx('Uzaktaki arkadaşlarınla aynı anda izle: birlikteizlee.com üzerinden, ücretsiz.'),
             node: <PartyIntro onStart={onOpenParty} />,
           },
         ]
@@ -556,9 +572,9 @@ export function SettingsDialog({
       ? [
           {
             id: 'tools',
-            label: 'Araçlar',
+            label: tx('Araçlar'),
             icon: Wrench,
-            description: 'İndirilenler, kalite, panik tuşu, cihazlar arası taşıma ve diğerleri.',
+            description: tx('İndirilenler, kalite, panik tuşu, cihazlar arası taşıma ve diğerleri.'),
             node: (
               <List hasDividers>
                 {tools.map(tool => (
@@ -641,9 +657,9 @@ export function SettingsDialog({
             {isCompact && (
               <VStack gap={3} paddingBlockStart={3}>
                 <TextInput
-                  label="Ayar ara"
+                  label={tx('Ayar ara')}
                   isLabelHidden
-                  placeholder="Ayar ara…"
+                  placeholder={tx('Ayar ara…')}
                   value={filter}
                   onChange={setFilter}
                   onEnter={pickFirstMatch}
@@ -652,7 +668,7 @@ export function SettingsDialog({
                   width="100%"
                 />
                 {shownSections.length > 0 ? (
-                  <div ref={mobileTabsRef} className={styles.mobileTabs} role="group" aria-label="Ayar kategorileri">
+                  <div ref={mobileTabsRef} className={styles.mobileTabs} role="group" aria-label={tx('Ayar kategorileri')}>
                     {shownSections.map(section => (
                       <Button
                         key={section.id}
@@ -667,7 +683,7 @@ export function SettingsDialog({
                   </div>
                 ) : (
                   <Text type="supporting" color="secondary">
-                    Eşleşen ayar yok.
+                    {tx('Eşleşen ayar yok.')}
                   </Text>
                 )}
               </VStack>
@@ -676,12 +692,12 @@ export function SettingsDialog({
         }
         start={
           isCompact ? undefined : (
-            <LayoutPanel hasDivider width={260} padding={3} label="Ayar kategorileri">
-              <VStack gap={1}>
+            <LayoutPanel hasDivider width={260} padding={3} label={tx('Ayar kategorileri')}>
+              <VStack gap={3}>
                 <TextInput
-                  label="Ayar ara"
+                  label={tx('Ayar ara')}
                   isLabelHidden
-                  placeholder="Ayar ara…"
+                  placeholder={tx('Ayar ara…')}
                   value={filter}
                   onChange={setFilter}
                   onEnter={pickFirstMatch}
@@ -702,7 +718,7 @@ export function SettingsDialog({
                 </List>
                 {shownSections.length === 0 && (
                   <Text type="supporting" color="secondary">
-                    Eşleşen ayar yok.
+                    {tx('Eşleşen ayar yok.')}
                   </Text>
                 )}
               </VStack>

@@ -16,6 +16,7 @@ import {FAVORITES_ID, WATCH_LATER_ID, toggleInList, useListIdsFor} from './lists
 import {useArtwork, useIsDarkLogo} from './artwork';
 import {useSettings} from './settings';
 import {useMetaGenres} from './meta';
+import {tx} from './tx';
 import styles from './hero.module.css';
 
 /**
@@ -28,7 +29,7 @@ import styles from './hero.module.css';
 /** Vitrindeki tek satırlık künye: "Dizi • 2025 • IMDb 8.1"; Gelişmiş modda kaynak da ("• Vega +2"). */
 function heroMeta(item: MediaItem, withSource: boolean): string {
   return [
-    item.mediaType === 'series' ? 'Dizi' : 'Film',
+    item.mediaType === 'series' ? tx('Dizi') : tx('Film'),
     item.year,
     item.rating ? `IMDb ${item.rating}` : null,
     withSource ? providerSummary(item) : null,
@@ -70,7 +71,7 @@ export function FeaturedHero({choices, busyUrl, onOpen, onInfo}: {
   const start = useRef<{x: number; y: number} | null>(null);
   if (!item) return null;
   return (
-    <section className={styles.showcase} aria-label="Öne çıkanlar"
+    <section className={styles.showcase} aria-label={tx('Öne çıkanlar')}
       onTouchStart={event => {
         const point = event.touches[0];
         start.current = event.touches.length === 1 ? {x: point.clientX, y: point.clientY} : null;
@@ -88,7 +89,7 @@ export function FeaturedHero({choices, busyUrl, onOpen, onInfo}: {
       }}>
       <HeroSlide key={item.url} item={item} isBusy={busyUrl === item.url} onOpen={onOpen} onInfo={onInfo} />
       {choices.length > 1 && (
-        <nav className={styles.choices} aria-label="Vitrin seçimi" onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
+        <nav className={styles.choices} aria-label={tx('Vitrin seçimi')} onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
           // Sol/sağ ok, Home/End: vitrindeki başlıklar arasında klavyeyle gezinme.
           const last = choices.length - 1;
           const next = event.key === 'ArrowRight' ? (index === last ? 0 : index + 1)
@@ -144,15 +145,15 @@ function HeroSlide({
   const resumeEpisode = isSeries ? continueEpisode(history) : null;
   const playLabel = progress > 0 || resumeEpisode
     ? resumeEpisode
-      ? `Devam et: ${resumeEpisode.episode.season}. Sezon ${resumeEpisode.episode.episode}. Bölüm`
-      : 'İzlemeye devam et'
+      ? tx('Devam et: {0}. Sezon {1}. Bölüm', resumeEpisode.episode.season, resumeEpisode.episode.episode)
+      : tx('İzlemeye devam et')
     : isSeries
-      ? 'Bölümler'
-      : 'Oynat';
+      ? tx('Bölümler')
+      : tx('Oynat');
 
   const toggle = (listId: string, name: string, isIn: boolean) => {
     toggleInList(listId, item);
-    showToast({body: isIn ? `${item.title}, “${name}” listesinden çıkarıldı` : `${item.title} → “${name}”`, uniqueID: 'hero-list'});
+    showToast({body: isIn ? tx('{0}, “{1}” listesinden çıkarıldı', item.title, name) : `${item.title} → “${name}”`, uniqueID: 'hero-list'});
   };
 
   return (
@@ -205,7 +206,7 @@ function HeroSlide({
               <HStack gap={2} vAlign="center">
                 <Spinner size="sm" />
                 <Text type="body" color="secondary">
-                  Kaynaklar hazırlanıyor…
+                  {tx('Kaynaklar hazırlanıyor…')}
                 </Text>
               </HStack>
             ) : (
@@ -222,7 +223,7 @@ function HeroSlide({
                   {onInfo && (
                     <StackItem size="fill">
                       <Button
-                        label="Bilgi"
+                        label={tx('Bilgi')}
                         variant="secondary"
                         size="md"
                         width="100%"
@@ -234,24 +235,24 @@ function HeroSlide({
                   {advanced && (
                   <StackItem size="fill">
                     <Button
-                      label={inWatchlist ? 'Listende' : 'Listem'}
+                      label={inWatchlist ? tx('Listende') : tx('Listem')}
                       variant="secondary"
                       size="md"
                       width="100%"
                       icon={<Icon icon={inWatchlist ? Check : BookmarkSimple} />}
-                      onClick={() => toggle(WATCH_LATER_ID, 'İzlemek istediklerim', inWatchlist)}
+                      onClick={() => toggle(WATCH_LATER_ID, tx('İzlemek istediklerim'), inWatchlist)}
                     />
                   </StackItem>
                   )}
                   {advanced && (
                   <Button
-                    label={inFavorites ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-                    tooltip={inFavorites ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                    label={inFavorites ? tx('Favorilerden çıkar') : tx('Favorilere ekle')}
+                    tooltip={inFavorites ? tx('Favorilerden çıkar') : tx('Favorilere ekle')}
                     variant={inFavorites ? 'primary' : 'secondary'}
                     size="md"
                     isIconOnly
                     icon={<Heart weight={inFavorites ? 'fill' : 'regular'} />}
-                    onClick={() => toggle(FAVORITES_ID, 'Favorilerim', inFavorites)}
+                    onClick={() => toggle(FAVORITES_ID, tx('Favorilerim'), inFavorites)}
                   />
                   )}
                 </HStack>
@@ -270,7 +271,7 @@ function HeroSlide({
             <VStack gap={variant === 'tv' ? 2 : 4}>
               <HStack gap={2} vAlign="center">
                 <img src="./logo.svg" width={26} height={26} alt="" />
-                <Text type="supporting" weight="bold">GÜNÜN SEÇKİSİ</Text>
+                <Text type="supporting" weight="bold">{tx('GÜNÜN SEÇKİSİ')}</Text>
               </HStack>
               {logo ? (
                 <img
@@ -300,7 +301,7 @@ function HeroSlide({
                 <HStack gap={2} vAlign="center">
                   <Spinner size="md" />
                   <Text type="large" color="secondary">
-                    Kaynaklar hazırlanıyor…
+                    {tx('Kaynaklar hazırlanıyor…')}
                   </Text>
                 </HStack>
               ) : variant === 'tv' ? (
@@ -308,12 +309,12 @@ function HeroSlide({
                   <Icon icon={Play} color="secondary" />
                   <Text type="large" color="secondary" maxLines={1}>
                     {resumeEpisode
-                      ? `OK: ${resumeEpisode.episode.season}. Sezon ${resumeEpisode.episode.episode}. Bölüm • Basılı tut: bölümler`
+                      ? tx('OK: {0}. Sezon {1}. Bölüm • Basılı tut: bölümler', resumeEpisode.episode.season, resumeEpisode.episode.episode)
                       : progress > 0
-                        ? `OK: kaldığın yerden devam (%${Math.round(progress * 100)}) • Basılı tut: kaynaklar`
+                        ? tx('OK: kaldığın yerden devam (%{0}) • Basılı tut: kaynaklar', Math.round(progress * 100))
                         : isSeries
-                          ? 'OK: ilk bölümü oynat • Basılı tut: bölümler'
-                          : 'OK: oynat • Basılı tut: kaynaklar'}
+                          ? tx('OK: ilk bölümü oynat • Basılı tut: bölümler')
+                          : tx('OK: oynat • Basılı tut: kaynaklar')}
                   </Text>
                 </HStack>
               ) : (
@@ -327,7 +328,7 @@ function HeroSlide({
                   />
                   {onInfo && (
                     <Button
-                      label="Daha fazla bilgi"
+                      label={tx('Daha fazla bilgi')}
                       variant="secondary"
                       size="lg"
                       icon={<Icon icon={Info} />}
@@ -336,22 +337,22 @@ function HeroSlide({
                   )}
                   {advanced && (
                   <Button
-                    label={inWatchlist ? 'Listende' : 'İzlemek istiyorum'}
+                    label={inWatchlist ? tx('Listende') : tx('İzlemek istiyorum')}
                     variant="secondary"
                     size="lg"
                     icon={<Icon icon={inWatchlist ? Check : BookmarkSimple} />}
-                    onClick={() => toggle(WATCH_LATER_ID, 'İzlemek istediklerim', inWatchlist)}
+                    onClick={() => toggle(WATCH_LATER_ID, tx('İzlemek istediklerim'), inWatchlist)}
                   />
                   )}
                   {advanced && (
                   <Button
-                    label={inFavorites ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-                    tooltip={inFavorites ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                    label={inFavorites ? tx('Favorilerden çıkar') : tx('Favorilere ekle')}
+                    tooltip={inFavorites ? tx('Favorilerden çıkar') : tx('Favorilere ekle')}
                     variant={inFavorites ? 'primary' : 'ghost'}
                     size="lg"
                     isIconOnly
                     icon={<Heart weight={inFavorites ? 'fill' : 'regular'} />}
-                    onClick={() => toggle(FAVORITES_ID, 'Favorilerim', inFavorites)}
+                    onClick={() => toggle(FAVORITES_ID, tx('Favorilerim'), inFavorites)}
                   />
                   )}
                 </HStack>

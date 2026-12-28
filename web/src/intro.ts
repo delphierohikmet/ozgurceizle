@@ -3,6 +3,7 @@
  * bir bölümde işaretler, aynı dizinin diğer bölümlerinde düğme çıkar.
  */
 import {scopedKey} from './profiles';
+import {parseRecord, saveLocal} from './storage';
 
 const KEY = 'ozgurceizle.intros.v1';
 
@@ -12,20 +13,11 @@ export interface IntroMark {
 }
 
 function load(): Record<string, Partial<IntroMark>> {
-  try {
-    const raw = window.localStorage.getItem(scopedKey(KEY));
-    return raw ? (JSON.parse(raw) as Record<string, Partial<IntroMark>>) : {};
-  } catch {
-    return {};
-  }
+  return parseRecord(window.localStorage.getItem(scopedKey(KEY)), 'object');
 }
 
 function save(map: Record<string, Partial<IntroMark>>) {
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(map));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(map));
 }
 
 /** Tamamlanmış (başı ve sonu belli, en az 5 sn) işaret; yoksa null. */

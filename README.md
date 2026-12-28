@@ -56,6 +56,11 @@ xattr -cr /Applications/Ozgurceizle.app
   (Türkçe karakterler korunarak WebVTT'ye çevrilir) ve afişleri sitelerin istediği başlıklarla getirir.
 - **DNS engeline takılmaz.** Alan adları DNS-over-HTTPS (Cloudflare, ardından Google) ile çözülür.
 - **İçerik robotu.** "Bu akşam güldürecek bir şey" gibi isteklerden öneri listesi çıkarır.
+- **Kartta sağ tık.** Oynat, listeye ekle, izlendi işaretle gibi işler kartı açmadan yapılır; telefonda
+  uzun basınca aynı menü çıkar.
+- **Telefon kumandası.** Ayarlar → Araçlar'daki karekodu okutan telefon, tarayıcıdan kumanda olur.
+  Televizyonun tarayıcısına da aynı ağ üzerinden yayın gönderilebilir.
+- **Canlı TV.** Kendi M3U ya da Xtream listen, yayın akışı, program hatırlatıcısı ve kayıt.
 - **Televizyon arayüzü.** Android TV'de kumandayla gezilen, televizyon uygulaması düzeninde ayrı bir
   arayüz açılır.
 
@@ -93,11 +98,16 @@ src-tauri/src/
   aggregator.rs   arama, birleştirme, kaynak doğrulama
   providers/      site başına kazıyıcılar (MediaProvider)
   proxy.rs        yerel akış / altyazı / görsel vekili
+  iptv.rs         M3U / Xtream listeleri ve XMLTV rehberi
+  download.rs     indirme ve kayıt, remux.rs TS → MP4, fmp4.rs ayrı ses izlerini birleştirir
+  remote.html     telefon kumandası sayfası, tvpage.html televizyon tarayıcısı sayfası
   dns.rs          DNS-over-HTTPS çözücü
 web/src/
   App.tsx         masaüstü arayüzü
   TvApp.tsx       Android TV arayüzü, tv.ts kumanda gezintisi
   player/         HLS oynatıcı
+  i18n.en.ts      İngilizce metinler (kodda Türkçe yazılır: tx('…'))
+  storage.ts      yerel kayıt; yer kalmayınca önbellekleri siler
 ```
 
 ## Sürüm çıkarmak

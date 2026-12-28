@@ -6,6 +6,7 @@ pub mod discord;
 pub mod dns;
 pub mod download;
 pub mod embeds;
+pub mod fmp4;
 pub mod health;
 pub mod hlsdl;
 pub mod iptv;
@@ -13,6 +14,7 @@ pub mod live;
 pub mod meta;
 pub mod models;
 pub mod net;
+pub mod pinguard;
 pub mod providers;
 pub mod proxy;
 pub mod remote;
@@ -22,9 +24,9 @@ pub mod subtitles;
 pub mod tmdb;
 pub mod together;
 pub mod transfer;
-pub mod tvpage;
 #[cfg(desktop)]
 mod tray;
+pub mod tvpage;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -438,11 +440,15 @@ async fn cast_status() -> cast::CastStatus {
 
 /// TV page: opens the LAN door and returns the address to open on the TV.
 #[tauri::command]
-async fn tv_page_start(state: State<'_, AppState>, code: String) -> Result<String, String> {
+async fn tv_page_start(
+    state: State<'_, AppState>,
+    code: String,
+    lang: Option<String>,
+) -> Result<String, String> {
     if code.len() < 4 || !code.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err("geçersiz TV kodu".into());
     }
-    tvpage::set_code(Some(&code)).await;
+    tvpage::set_code(Some(&code), lang.as_deref() == Some("en")).await;
     let (base, _) = state.proxy.lan_door().await?;
     Ok(format!("{base}/tv/{code}"))
 }
@@ -450,7 +456,7 @@ async fn tv_page_start(state: State<'_, AppState>, code: String) -> Result<Strin
 /// TV page off: its address stops working.
 #[tauri::command]
 async fn tv_page_stop() {
-    tvpage::set_code(None).await
+    tvpage::set_code(None, false).await
 }
 
 #[tauri::command]
@@ -528,11 +534,11 @@ async fn latest_release() -> Result<LatestRelease, String> {
         .header("User-Agent", "Ozgurceizle-Updater")
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(net::error_text)?;
     if !resp.status().is_success() {
         return Err(format!("GitHub {}", resp.status()));
     }
-    let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let json: serde_json::Value = resp.json().await.map_err(net::error_text)?;
     let text = |key: &str| json[key].as_str().unwrap_or_default().to_string();
     let assets = json["assets"]
         .as_array()
@@ -1732,7 +1738,7 @@ async fn download_start<R: tauri::Runtime>(
 ) -> Result<download::DownloadItem, String> {
     use tauri::Manager;
     let base_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let (raw_url, proxied_ref, _) = state.proxy.unwrap_proxied_url(&url);
+    let (raw_url, proxied_ref, user_agent) = state.proxy.unwrap_proxied_url(&url);
     let final_ref = referer
         .filter(|r| !r.trim().is_empty())
         .or(proxied_ref)
@@ -1747,6 +1753,7 @@ async fn download_start<R: tauri::Runtime>(
             title,
             raw_url,
             final_ref,
+            user_agent,
             final_sub,
             max_mb,
             delete_after_watch.unwrap_or(false),
@@ -1784,13 +1791,13 @@ async fn download_options(
     url: String,
     referer: Option<String>,
 ) -> Result<hlsdl::DownloadOptions, String> {
-    let (raw_url, proxied_ref, _) = state.proxy.unwrap_proxied_url(&url);
+    let (raw_url, proxied_ref, user_agent) = state.proxy.unwrap_proxied_url(&url);
     let referer = referer
         .filter(|r| !r.trim().is_empty())
         .or(proxied_ref)
         .unwrap_or_default();
     let parsed = url::Url::parse(&raw_url).map_err(|_| "geçersiz akış adresi".to_string())?;
-    hlsdl::options(&parsed, &referer).await
+    net::with_user_agent(user_agent, hlsdl::options(&parsed, &referer)).await
 }
 
 #[derive(serde::Serialize)]
@@ -1920,7 +1927,14 @@ async fn download_reveal<R: tauri::Runtime>(
         cmd.spawn().map_err(|e| e.to_string())?;
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    together::open_url(&shown.parent().filter(|_| file.is_some()).unwrap_or(&shown).display().to_string())?;
+    together::open_url(
+        &shown
+            .parent()
+            .filter(|_| file.is_some())
+            .unwrap_or(&shown)
+            .display()
+            .to_string(),
+    )?;
     Ok(shown.display().to_string())
 }
 
@@ -1928,7 +1942,11 @@ async fn download_reveal<R: tauri::Runtime>(
 #[tauri::command]
 fn download_folder<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<String, String> {
     use tauri::Manager;
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?.join("downloads");
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("downloads");
     Ok(dir.display().to_string())
 }
 
@@ -1957,13 +1975,21 @@ async fn iptv_record_start<R: tauri::Runtime>(
 ) -> Result<download::DownloadItem, String> {
     use tauri::Manager;
     let base_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let (raw_url, proxied_ref, _) = state.proxy.unwrap_proxied_url(&url);
+    let (raw_url, proxied_ref, user_agent) = state.proxy.unwrap_proxied_url(&url);
     let final_ref = referer
         .filter(|r| !r.trim().is_empty())
         .or(proxied_ref)
         .unwrap_or_default();
     downloads
-        .start_recording(base_dir, id, title, raw_url, final_ref, duration_sec)
+        .start_recording(
+            base_dir,
+            id,
+            title,
+            raw_url,
+            final_ref,
+            user_agent,
+            duration_sec,
+        )
         .await
 }
 
@@ -1975,7 +2001,7 @@ async fn iptv_record_stop(
     Ok(downloads.stop_recording(&id).await)
 }
 
-/// LAN phone remote control + watch history sync + local watch-party server.
+/// LAN phone remote control + watch history sync.
 #[tauri::command]
 async fn remote_start<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

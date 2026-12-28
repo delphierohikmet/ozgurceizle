@@ -7,6 +7,7 @@
 import {useSyncExternalStore} from 'react';
 
 import {scopedKey} from './profiles';
+import {saveLocal} from './storage';
 import {BRAND_LOOKS, DEFAULT_BRAND_LOOK} from './brandLooks';
 
 import type {MediaItem} from './api';
@@ -107,7 +108,8 @@ const DEFAULTS: Settings = {
   picture: DEFAULT_PICTURE,
   videoFit: 'smart',
   density: 'normal',
-  discordPresence: true,
+  // İzlenen içerik herkese görünür: kullanıcı kendisi açar.
+  discordPresence: false,
   discordClientId: '',
 };
 
@@ -141,7 +143,7 @@ function load(): Settings {
       videoFit: saved.videoFit === 'fit' || saved.videoFit === 'fill' ? saved.videoFit : 'smart',
       language: saved.language === 'en' ? 'en' : 'tr',
       hiddenProviders: Array.isArray(saved.hiddenProviders) ? saved.hiddenProviders : [],
-      discordPresence: typeof saved.discordPresence === 'boolean' ? saved.discordPresence : true,
+      discordPresence: saved.discordPresence === true,
       discordClientId: typeof saved.discordClientId === 'string' ? saved.discordClientId : '',
       audioDelayMs: numberIn(saved.audioDelayMs, 0, 500, 0),
       audioBalance: numberIn(saved.audioBalance, -1, 1, 0),
@@ -180,14 +182,14 @@ export function updateSettings(patch: Partial<Settings>) {
   try {
     const profileKey = scopedKey(PROFILE_KEY);
     const own = Object.fromEntries(PROFILE_FIELDS.map(field => [field, current[field]]));
-    window.localStorage.setItem(profileKey, JSON.stringify(own));
+    saveLocal(profileKey, JSON.stringify(own));
     // Ek profilin kişisel alanları cihaz geneli kayda (ana profilin gördüğüne) yazılmaz.
-    const previous = JSON.parse(window.localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
+    const previous = (JSON.parse(window.localStorage.getItem(KEY) ?? '{}') ?? {}) as Partial<Settings>;
     const shared: Settings = {...current};
     if (profileKey !== PROFILE_KEY) {
       for (const field of PROFILE_FIELDS) Object.assign(shared, {[field]: previous[field] ?? DEFAULTS[field]});
     }
-    window.localStorage.setItem(KEY, JSON.stringify(shared));
+    saveLocal(KEY, JSON.stringify(shared));
   } catch {
     /* gizli mod / kota */
   }

@@ -49,6 +49,7 @@ import type {RemoteInfo} from './remoteControl';
 import {ratingOf} from './robot';
 import {fetchDetails, formatDate} from './tmdbData';
 import {isTauriRuntime} from './webApi';
+import {backendText, tx, uiLocale} from './tx';
 
 /* ───────────────────────── Bugün ne izlesem? ───────────────────────── */
 
@@ -57,24 +58,24 @@ type Length = 'short' | 'normal' | 'long' | 'episode';
 type Company = 'solo' | 'partner' | 'family' | 'friends';
 
 const MOODS: Array<{value: Mood; label: string; genres: string[]}> = [
-  {value: 'laugh', label: 'Güldürsün', genres: ['Komedi', 'Animasyon', 'Aile']},
-  {value: 'tense', label: 'Gersin', genres: ['Gerilim', 'Korku', 'Suç', 'Gizem']},
-  {value: 'thrill', label: 'Heyecanlandırsın', genres: ['Aksiyon', 'Macera', 'Bilim Kurgu', 'Fantastik']},
-  {value: 'feel', label: 'Duygulandırsın', genres: ['Dram', 'Romantik', 'Biyografi', 'Müzik']},
-  {value: 'think', label: 'Düşündürsün', genres: ['Belgesel', 'Tarih', 'Gizem', 'Dram']},
-  {value: 'any', label: 'Fark etmez', genres: []},
+  {value: 'laugh', label: tx('Güldürsün'), genres: ['Komedi', 'Animasyon', 'Aile']},
+  {value: 'tense', label: tx('Gersin'), genres: ['Gerilim', 'Korku', 'Suç', 'Gizem']},
+  {value: 'thrill', label: tx('Heyecanlandırsın'), genres: ['Aksiyon', 'Macera', 'Bilim Kurgu', 'Fantastik']},
+  {value: 'feel', label: tx('Duygulandırsın'), genres: ['Dram', 'Romantik', 'Biyografi', 'Müzik']},
+  {value: 'think', label: tx('Düşündürsün'), genres: ['Belgesel', 'Tarih', 'Gizem', 'Dram']},
+  {value: 'any', label: tx('Fark etmez'), genres: []},
 ];
 const LENGTHS: Array<{value: Length; label: string}> = [
-  {value: 'episode', label: 'Bir dizi bölümü kadar'},
-  {value: 'short', label: 'Bir buçuk saat'},
-  {value: 'normal', label: 'İki saat'},
-  {value: 'long', label: 'Vaktim bol'},
+  {value: 'episode', label: tx('Bir dizi bölümü kadar')},
+  {value: 'short', label: tx('Bir buçuk saat')},
+  {value: 'normal', label: tx('İki saat')},
+  {value: 'long', label: tx('Vaktim bol')},
 ];
 const COMPANIES: Array<{value: Company; label: string}> = [
-  {value: 'solo', label: 'Tek başıma'},
-  {value: 'partner', label: 'Sevdiğimle'},
-  {value: 'family', label: 'Çocuklarla'},
-  {value: 'friends', label: 'Arkadaşlarla'},
+  {value: 'solo', label: tx('Tek başıma')},
+  {value: 'partner', label: tx('Sevdiğimle')},
+  {value: 'family', label: tx('Çocuklarla')},
+  {value: 'friends', label: tx('Arkadaşlarla')},
 ];
 const FAMILY_SAFE = ['Aile', 'Animasyon', 'Komedi', 'Macera', 'Fantastik', 'Müzik', 'Belgesel'];
 const FAMILY_BLOCKED = ['Korku', 'Gerilim', 'Suç', 'Savaş'];
@@ -205,20 +206,20 @@ export function WizardDialog({
   return (
     <Dialog isOpen width={860} maxHeight="92dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="Bugün ne izlesem?" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Bugün ne izlesem?')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={5}>
-              <Choices title="Nasıl bir şey olsun?" options={MOODS} value={mood} onChange={setMood} />
-              <Choices title="Ne kadar vaktin var?" options={LENGTHS} value={length} onChange={setLength} />
-              <Choices title="Kiminle izliyorsun?" options={COMPANIES} value={company} onChange={setCompany} />
+              <Choices title={tx('Nasıl bir şey olsun?')} options={MOODS} value={mood} onChange={setMood} />
+              <Choices title={tx('Ne kadar vaktin var?')} options={LENGTHS} value={length} onChange={setLength} />
+              <Choices title={tx('Kiminle izliyorsun?')} options={COMPANIES} value={company} onChange={setCompany} />
               <VStack gap={3}>
-                <Heading level={3}>Robotun önerisi</Heading>
+                <Heading level={3}>{tx('Robotun önerisi')}</Heading>
                 {picks.length === 0 ? (
                   <EmptyState
                     isCompact
-                    title="Bu seçimlere uyan içerik bulunamadı"
-                    description="Ruh halini “Fark etmez” yapmayı ya da süreyi uzatmayı dene."
+                    title={tx('Bu seçimlere uyan içerik bulunamadı')}
+                    description={tx('Ruh halini “Fark etmez” yapmayı ya da süreyi uzatmayı dene.')}
                   />
                 ) : (
                   <Grid columns={{minWidth: 220, max: 3}} gap={3}>
@@ -234,8 +235,8 @@ export function WizardDialog({
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Başka öneriler" variant="secondary" onClick={() => setSeed(s => (s * 7 + 13) % 2147483647)} />
-              <Button label="Kapat" variant="ghost" onClick={onClose} />
+              <Button label={tx('Başka öneriler')} variant="secondary" onClick={() => setSeed(s => (s * 7 + 13) % 2147483647)} />
+              <Button label={tx('Kapat')} variant="ghost" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }
@@ -300,40 +301,40 @@ export function CalendarDialog({onOpen, onClose}: {onOpen: (item: MediaItem) => 
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const dayLabel = (date: string) => {
     const diff = Math.round((new Date(`${date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86_400_000);
-    const weekdayRaw = new Date(`${date}T00:00:00`).toLocaleDateString('tr-TR', {weekday: 'long'});
+    const weekdayRaw = new Date(`${date}T00:00:00`).toLocaleDateString(uiLocale(), {weekday: 'long'});
     // "Bugün" / "Yarın" ile tutarlı olsun: "perşembe" → "Perşembe".
-    const weekday = weekdayRaw.charAt(0).toLocaleUpperCase('tr-TR') + weekdayRaw.slice(1);
-    const prefix = diff === 0 ? 'Bugün' : diff === 1 ? 'Yarın' : diff > 1 && diff < 7 ? weekday : null;
+    const weekday = weekdayRaw.charAt(0).toLocaleUpperCase(uiLocale()) + weekdayRaw.slice(1);
+    const prefix = diff === 0 ? tx('Bugün') : diff === 1 ? tx('Yarın') : diff > 1 && diff < 7 ? weekday : null;
     return [prefix, formatDate(date)].filter(Boolean).join(' • ');
   };
 
   return (
     <Dialog isOpen width={620} maxHeight="88dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="Yayın takvimi" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Yayın takvimi')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             {airings === null ? (
               <Center padding={8}>
-                <Spinner size="lg" label="Takip ettiğin dizilerin yayın tarihleri getiriliyor" />
+                <Spinner size="lg" label={tx('Takip ettiğin dizilerin yayın tarihleri getiriliyor')} />
               </Center>
             ) : !key ? (
               <EmptyState
                 isCompact
-                title="TMDB anahtarı gerekli"
-                description="Yayın tarihleri TMDB’den gelir: Ayarlar → Görseller (TMDB)."
+                title={tx('TMDB anahtarı gerekli')}
+                description={tx('Yayın tarihleri TMDB’den gelir: Ayarlar → Araçlar → API anahtarları.')}
               />
             ) : total === 0 ? (
               <EmptyState
                 isCompact
-                title="Takip edilen dizi yok"
-                description="Bir diziyi izlemeye başladığında kendiliğinden takibe alınır."
+                title={tx('Takip edilen dizi yok')}
+                description={tx('Bir diziyi izlemeye başladığında kendiliğinden takibe alınır.')}
               />
             ) : days.length === 0 ? (
               <EmptyState
                 isCompact
-                title="Yakında yayınlanacak bölüm yok"
-                description={`Takip ettiğin ${total} dizinin hiçbiri için duyurulmuş yeni bölüm bulunamadı.`}
+                title={tx('Yakında yayınlanacak bölüm yok')}
+                description={tx('Takip ettiğin {0} dizinin hiçbiri için duyurulmuş yeni bölüm bulunamadı.', total)}
               />
             ) : (
               <VStack gap={5}>
@@ -345,7 +346,7 @@ export function CalendarDialog({onOpen, onClose}: {onOpen: (item: MediaItem) => 
                         <ListItem
                           key={airing.item.url}
                           label={airing.item.title}
-                          description={[`${airing.season}. Sezon ${airing.episode}. Bölüm`, airing.name].filter(Boolean).join(' • ')}
+                          description={[tx('{0}. Sezon {1}. Bölüm', airing.season, airing.episode), airing.name].filter(Boolean).join(' • ')}
                           onClick={() => onOpen(airing.item)}
                         />
                       ))}
@@ -411,15 +412,15 @@ export function WhatsNew() {
   return (
     <Dialog isOpen width={600} maxHeight="88dvh" onOpenChange={open => !open && close()}>
       <Layout
-        header={<DialogHeader title={`Yenilikler • ${release.version}`} onOpenChange={open => !open && close()} />}
+        header={<DialogHeader title={tx('Yenilikler • {0}', release.version)} onOpenChange={open => !open && close()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={3}>
               <ReleaseNotesView notes={release.notes} />
               {release.pageUrl && (
                 <Text type="supporting">
                   <Link href={release.pageUrl} isExternalLink target="_blank">
-                    Sürüm sayfası
+                    {tx('Sürüm sayfası')}
                   </Link>
                 </Text>
               )}
@@ -429,7 +430,7 @@ export function WhatsNew() {
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Tamam" variant="primary" onClick={close} />
+              <Button label={tx('Tamam')} variant="primary" onClick={close} />
             </HStack>
           </LayoutFooter>
         }
@@ -441,7 +442,7 @@ export function WhatsNew() {
 /* ───────────────────────── İndirilenler ───────────────────────── */
 
 const STORAGE_LIMIT_OPTIONS = [
-  {value: '0', label: 'Sınırsız'},
+  {value: '0', label: tx('Sınırsız')},
   {value: '1024', label: '1 GB'},
   {value: '2048', label: '2 GB'},
   {value: '4096', label: '4 GB'},
@@ -452,14 +453,14 @@ const STORAGE_LIMIT_OPTIONS = [
 function downloadStatusLabel(item: DownloadItem): string {
   switch (item.status) {
     case 'queued':
-      return 'Sırada';
+      return tx('Sırada');
     case 'downloading': {
       // progress arka uçtan zaten 0–100 gelir.
       const pct = Math.max(0, Math.min(100, Math.round(item.progress)));
-      const speed = item.speedBps && item.speedBps > 0 ? `${formatBytes(item.speedBps)}/sn` : null;
+      const speed = item.speedBps && item.speedBps > 0 ? tx('{0}/sn', formatBytes(item.speedBps)) : null;
       const eta = item.etaSec ? formatEta(item.etaSec) : null;
       return [
-        item.totalSegments > 0 ? `İndiriliyor • %${pct} (${item.completedSegments}/${item.totalSegments})` : `İndiriliyor • %${pct}`,
+        item.totalSegments > 0 ? tx('İndiriliyor • %{0} ({1}/{2})', pct, item.completedSegments, item.totalSegments) : tx('İndiriliyor • %{0}', pct),
         speed,
         eta,
       ]
@@ -467,13 +468,13 @@ function downloadStatusLabel(item: DownloadItem): string {
         .join(' • ');
     }
     case 'converting':
-      return "MP4'e dönüştürülüyor…";
+      return tx('MP4\'e dönüştürülüyor…');
     case 'completed':
-      return 'Tamamlandı';
+      return tx('Tamamlandı');
     case 'cancelled':
-      return 'İptal edildi';
+      return tx('İptal edildi');
     case 'failed':
-      return item.error ? `Hata: ${item.error}` : 'Başarısız';
+      return item.error ? tx('Hata: {0}', backendText(item.error)) : tx('Başarısız');
   }
 }
 
@@ -511,7 +512,7 @@ export function ActiveDownloads({onOpen}: {onOpen: () => void}) {
   // Toplam boyut bilinmiyor: indirilen bayt ve yüzdeden tahmin edilir (yüzde 0 iken tahmin yok).
   const total = items.every(item => item.progress > 0) ? items.reduce((sum, item) => sum + (item.bytesDownloaded * 100) / item.progress, 0) : 0;
   const size = total > 0 ? `${formatBytes(done)} / ~${formatBytes(total)}` : formatBytes(done);
-  const label = `${items.length === 1 ? 'İndiriliyor' : `${items.length} indirme`} · %${percent} · ${size}`;
+  const label = `${items.length === 1 ? tx('İndiriliyor') : `${items.length} indirme`} · %${percent} · ${size}`;
   /* Yüzen düğme: başlığı kaplamadan sağ altta durur; ayrıntı İndirilenler penceresinde. */
   return (
     <VStack style={{position: 'fixed', insetBlockEnd: isPhone ? 'calc(3.75rem + env(safe-area-inset-bottom) + var(--spacing-4))' : 'var(--spacing-6)', insetInlineEnd: 'var(--spacing-6)', zIndex: 10}}>
@@ -603,18 +604,18 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
   return (
     <Dialog isOpen width={640} maxHeight="88dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="İndirilenler" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('İndirilenler')} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent padding={5}>
             <VStack gap={5}>
               <HStack gap={2} vAlign="center">
                 <StackItem size="fill">
                   <HStack gap={2} vAlign="center">
-                    <Heading level={3}>Dosyalar</Heading>
+                    <Heading level={3}>{tx('Dosyalar')}</Heading>
                     {items && items.length > 0 && <Token label={`${items.length} • ${formatBytes(totalBytes)}`} size="sm" />}
                   </HStack>
                 </StackItem>
-                <Button label="Yenile" variant="ghost" size="sm" isDisabled={!supported} onClick={() => void refresh()} />
+                <Button label={tx('Yenile')} variant="ghost" size="sm" isDisabled={!supported} onClick={() => void refresh()} />
               </HStack>
               {folder && (
                 <HStack gap={2} vAlign="center">
@@ -624,7 +625,7 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                     </Text>
                   </StackItem>
                   <Button
-                    label={/Mac/i.test(navigator.userAgent) ? "Finder'da göster" : 'Klasörü aç'}
+                    label={/Mac/i.test(navigator.userAgent) ? tx('Finder\'da göster') : tx('Klasörü aç')}
                     variant="secondary"
                     size="sm"
                     icon={<Icon icon={FolderOpen} />}
@@ -632,39 +633,39 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                   />
                 </HStack>
               )}
-              {error && <Banner status="error" title="İndirme hatası" description={error} collapsible={false} />}
+              {error && <Banner status="error" title={tx('İndirme hatası')} description={error} collapsible={false} />}
               {!supported ? (
                 <EmptyState
                   isCompact
-                  title="Masaüstü uygulaması gerekli"
-                  description="Çevrimdışı indirme özelliği yalnızca masaüstü uygulamasında çalışır."
+                  title={tx('Masaüstü uygulaması gerekli')}
+                  description={tx('Çevrimdışı indirme özelliği yalnızca masaüstü uygulamasında çalışır.')}
                 />
               ) : items === null ? (
                 <Center padding={6}>
-                  <Spinner size="md" label="İndirilenler yükleniyor" />
+                  <Spinner size="md" label={tx('İndirilenler yükleniyor')} />
                 </Center>
               ) : items.length === 0 ? (
                 <EmptyState
                   isCompact
-                  title="Henüz indirilen içerik yok"
-                  description="Bir film, bölüm veya IPTV yayınını oynatırken “İndir” ya da “Kaydet” düğmesiyle buraya ekleyebilirsin."
+                  title={tx('Henüz indirilen içerik yok')}
+                  description={tx('Bir film, bölüm veya IPTV yayınını oynatırken “İndir” ya da “Kaydet” düğmesiyle buraya ekleyebilirsin.')}
                 />
               ) : (
                 <List hasDividers density="compact">
                   {items.map(item => {
                     const active = item.status === 'queued' || item.status === 'downloading' || item.status === 'converting';
                     const canResume = Boolean(item.request) && (item.status === 'failed' || item.status === 'cancelled');
-                    const kindLabel = item.kind === 'recording' ? 'IPTV Kaydı' : 'Çevrimdışı';
+                    const kindLabel = item.kind === 'recording' ? tx('IPTV Kaydı') : tx('Çevrimdışı');
                     const fileType = item.filePath.toLowerCase().endsWith('.mp4') ? 'MP4' : item.filePath ? 'TS' : null;
                     const extras = item.status === 'completed'
                       ? [
                           fileType,
                           item.quality,
                           (item.audioLabels?.length ?? 0) > 1 ? `${item.audioLabels!.length} ses: ${item.audioLabels!.join(', ')}` : null,
-                          (item.subtitles?.length ?? 0) > 0 ? `${item.subtitles!.length} altyazı` : null,
+                          (item.subtitles?.length ?? 0) > 0 ? tx('{0} altyazı', item.subtitles!.length) : null,
                         ]
                       : [];
-                    const desc = [kindLabel, downloadStatusLabel(item), formatBytes(item.bytesDownloaded), ...extras, item.note]
+                    const desc = [kindLabel, downloadStatusLabel(item), formatBytes(item.bytesDownloaded), ...extras, item.note && backendText(item.note)]
                       .filter(Boolean)
                       .join(' • ');
                     return (
@@ -675,7 +676,7 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                           active ? (
                             <VStack gap={1}>
                               <ProgressBar
-                                label={`${item.title} indirme ilerlemesi`}
+                                label={tx('{0} indirme ilerlemesi', item.title)}
                                 isLabelHidden
                                 value={Math.max(0, Math.min(100, item.progress))}
                                 isIndeterminate={item.status !== 'downloading'}
@@ -690,7 +691,7 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                           <HStack gap={1} vAlign="center">
                             {item.status === 'completed' && onPlay && (
                               <Button
-                                label="Oynat"
+                                label={tx('Oynat')}
                                 variant="primary"
                                 size="sm"
                                 icon={<Icon icon={Play} />}
@@ -699,7 +700,7 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                             )}
                             {item.status === 'completed' && item.filePath && (
                               <IconButton
-                                label="Dosyayı klasörde göster"
+                                label={tx('Dosyayı klasörde göster')}
                                 variant="ghost"
                                 size="sm"
                                 icon={<Icon icon={FolderOpen} />}
@@ -708,7 +709,7 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                             )}
                             {canResume && (
                               <Button
-                                label="Devam et"
+                                label={tx('Devam et')}
                                 variant="primary"
                                 size="sm"
                                 icon={<Icon icon={Play} />}
@@ -717,7 +718,7 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
                               />
                             )}
                             <Button
-                              label={active ? 'İptal et' : 'Sil'}
+                              label={active ? tx('İptal et') : tx('Sil')}
                               variant={active ? 'secondary' : 'ghost'}
                               size="sm"
                               isLoading={busyId === item.id}
@@ -732,17 +733,17 @@ export function DownloadsDialog({onClose, onPlay}: {onClose: () => void; onPlay?
               )}
               <Divider />
               <VStack gap={3}>
-                <Heading level={3}>Ayarlar</Heading>
+                <Heading level={3}>{tx('Ayarlar')}</Heading>
                 <Selector
-                  label="Depolama sınırı"
-                  description="Yeni çevrimdışı indirmeler için toplam disk üst sınırı."
+                  label={tx('Depolama sınırı')}
+                  description={tx('Yeni çevrimdışı indirmeler için toplam disk üst sınırı.')}
                   options={STORAGE_LIMIT_OPTIONS}
                   value={String(settings.maxMb)}
                   onChange={v => updateDownloadSettings({maxMb: Number(v ?? '4096') || 0})}
                 />
                 <Switch
-                  label="İzlendikten sonra otomatik sil"
-                  description="İndirilen içerik izlenip bitince depolama alanı açmak için işaretlenir."
+                  label={tx('İzlendikten sonra otomatik sil')}
+                  description={tx('İndirilen içerik izlenip bitince depolama alanı açmak için işaretlenir.')}
                   value={settings.deleteAfterWatch}
                   onChange={v => updateDownloadSettings({deleteAfterWatch: v})}
                 />
@@ -827,44 +828,44 @@ export function RemoteControlDialog({onClose}: {onClose: () => void}) {
   return (
     <Dialog isOpen width={560} maxHeight="88dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="Telefon Kumandası" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Telefon Kumandası')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
-                Aynı Wi-Fi ağındaki telefonundan oynatıcıyı yönet, ses ve arama gönder.
+                {tx('Aynı Wi-Fi ağındaki telefonundan oynatıcıyı yönet, ses ve arama gönder.')}
               </Text>
-              {error && <Banner status="error" title="Bağlantı hatası" description={error} collapsible={false} />}
+              {error && <Banner status="error" title={tx('Bağlantı hatası')} description={error} collapsible={false} />}
               {!supported ? (
                 <EmptyState
                   isCompact
-                  title="Masaüstü uygulaması gerekli"
-                  description="Yerel ağ kumanda sunucusu yalnızca masaüstü / uygulama sürümünde başlatılabilir."
+                  title={tx('Masaüstü uygulaması gerekli')}
+                  description={tx('Yerel ağ kumanda sunucusu yalnızca masaüstü / uygulama sürümünde başlatılabilir.')}
                 />
               ) : info === null ? (
                 <Center padding={6}>
-                  <Spinner size="md" label="Sunucu durumu kontrol ediliyor" />
+                  <Spinner size="md" label={tx('Sunucu durumu kontrol ediliyor')} />
                 </Center>
               ) : info.running ? (
                 <VStack gap={3}>
                   <Banner
                     status="success"
-                    title="LAN sunucusu aktif"
-                    description="Telefonunun tarayıcısında aşağıdaki adresi açıp 6 haneli PIN kodunu gir."
+                    title={tx('LAN sunucusu aktif')}
+                    description={tx('Telefonunun tarayıcısında aşağıdaki adresi açıp 6 haneli PIN kodunu gir.')}
                     collapsible={false}
                   />
                   <VStack gap={2}>
                     <Text type="supporting" color="secondary">
-                      Adres
+                      {tx('Adres')}
                     </Text>
                     <HStack gap={2} vAlign="center" wrap="wrap">
                       <Token label={info.url} />
-                      <Button label={copied ? 'Kopyalandı' : 'Adresi kopyala'} variant="secondary" size="sm" onClick={() => void copyUrl()} />
+                      <Button label={copied ? tx('Kopyalandı') : tx('Adresi kopyala')} variant="secondary" size="sm" onClick={() => void copyUrl()} />
                     </HStack>
                   </VStack>
                   <VStack gap={2}>
                     <Text type="supporting" color="secondary">
-                      PIN Kodu
+                      {tx('PIN Kodu')}
                     </Text>
                     <HStack gap={2} vAlign="center">
                       <Heading level={2}>{info.pin}</Heading>
@@ -872,12 +873,12 @@ export function RemoteControlDialog({onClose}: {onClose: () => void}) {
                     </HStack>
                   </VStack>
                   <HStack gap={2}>
-                    <Button label="Sunucuyu durdur" variant="secondary" isLoading={busy} onClick={() => void handleStop()} />
+                    <Button label={tx('Sunucuyu durdur')} variant="secondary" isLoading={busy} onClick={() => void handleStop()} />
                   </HStack>
                 </VStack>
               ) : (
                 <HStack gap={2}>
-                  <Button label="Sunucuyu başlat" variant="primary" isLoading={busy} onClick={() => void handleStart()} />
+                  <Button label={tx('Sunucuyu başlat')} variant="primary" isLoading={busy} onClick={() => void handleStart()} />
                 </HStack>
               )}
             </VStack>
@@ -886,7 +887,7 @@ export function RemoteControlDialog({onClose}: {onClose: () => void}) {
         footer={
           <LayoutFooter>
             <HStack hAlign="end">
-              <Button label="Kapat" variant="secondary" onClick={onClose} />
+              <Button label={tx('Kapat')} variant="secondary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

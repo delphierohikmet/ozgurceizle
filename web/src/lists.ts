@@ -10,6 +10,7 @@ import {historyKey} from './history';
 import {readStorage, writeStorage} from './player/playerUtils';
 import {scopedKey} from './profiles';
 import {proxySession, toSession} from './proxyUrl';
+import {tx} from './tx';
 
 const STORAGE_KEY = 'ozgurceizle.lists.v1';
 /** Silinemeyen, her zaman var olan listeler. */
@@ -37,20 +38,21 @@ export interface UserList {
 
 function defaults(): UserList[] {
   return [
-    {id: WATCH_LATER_ID, name: 'İzlemek istediklerim', createdAt: 0, entries: []},
-    {id: FAVORITES_ID, name: 'Favorilerim', createdAt: 1, entries: []},
+    {id: WATCH_LATER_ID, name: tx('İzlemek istediklerim'), createdAt: 0, entries: []},
+    {id: FAVORITES_ID, name: tx('Favorilerim'), createdAt: 1, entries: []},
   ];
 }
 
-/** Eksik yerleşik listeleri ekler; eski varsayılan adı ("Sonra izle") yeniler. */
-function withBuiltIns(list: UserList[]): UserList[] {
-  const fixed = list.map(l => (l.id === WATCH_LATER_ID && l.name === 'Sonra izle' ? {...l, name: 'İzlemek istediklerim'} : l));
-  const missing = defaults().filter(d => !fixed.some(l => l.id === d.id));
+/** Eksik yerleşik listeleri ekler; yerleşiklerin adı her açılışta arayüz diline göre yenilenir. */
+function withBuiltIns(saved: UserList[]): UserList[] {
+  // Bozuk bir kayıt uygulamanın açılmasını engellemesin.
+  const list = saved
+    .filter(l => typeof l?.id === 'string' && typeof l.name === 'string' && Array.isArray(l.entries))
+    .map(l => ({...l, entries: l.entries.filter(e => typeof e?.key === 'string' && typeof e.item?.title === 'string')}));
   // Yerleşik listeler her zaman başta: önce "İzlemek istediklerim", sonra "Favorilerim".
   const builtIns = defaults()
-    .map(d => fixed.find(l => l.id === d.id) ?? missing.find(m => m.id === d.id))
-    .filter((l): l is UserList => Boolean(l));
-  return [...builtIns, ...fixed.filter(l => !BUILT_IN.has(l.id))];
+    .map(d => ({...(list.find(l => l.id === d.id) ?? d), name: d.name}));
+  return [...builtIns, ...list.filter(l => !BUILT_IN.has(l.id))];
 }
 
 let lists: UserList[] = readStorage<UserList[]>(
@@ -93,7 +95,7 @@ if (typeof window !== 'undefined') {
 
 export function createList(name: string): string {
   const id = `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  commit([...lists, {id, name: name.trim() || 'Yeni liste', createdAt: Date.now(), entries: []}]);
+  commit([...lists, {id, name: name.trim() || tx('Yeni liste'), createdAt: Date.now(), entries: []}]);
   return id;
 }
 
@@ -131,6 +133,11 @@ export function toggleInList(id: string, item: MediaItem) {
 }
 
 /* -------------------------------------------------------------- okuma */
+
+/** Hook dışında okumak için. */
+export function getLists(): UserList[] {
+  return lists;
+}
 
 export function useLists(): UserList[] {
   return useSyncExternalStore(subscribe, () => lists);

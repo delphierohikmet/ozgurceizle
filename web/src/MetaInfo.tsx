@@ -4,6 +4,7 @@ import {Token} from '@astryxdesign/core/Token';
 
 import type {MediaItem} from './api';
 import {durationLabel, useMeta} from './meta';
+import {tx} from './tx';
 
 /**
  * Genres, runtime, director, cast and plot of a title, read from the sites'
@@ -21,7 +22,7 @@ export function MetaInfo({item, showDescription = true}: {item: MediaItem; showD
       {(meta.genres.length > 0 || duration) && (
         <HStack gap={1} wrap="wrap">
           {meta.genres.map(g => (
-            <Token key={g} label={g} size="sm" />
+            <Token key={g} label={tx(g)} size="sm" />
           ))}
           {duration && <Token label={duration} size="sm" color="blue" />}
         </HStack>
@@ -33,12 +34,12 @@ export function MetaInfo({item, showDescription = true}: {item: MediaItem; showD
       )}
       {meta.directors.length > 0 && (
         <Text type="supporting" color="secondary" maxLines={1}>
-          {`Yönetmen: ${meta.directors.join(', ')}`}
+          {tx('Yönetmen: {0}', meta.directors.join(', '))}
         </Text>
       )}
       {meta.cast.length > 0 && (
         <Text type="supporting" color="secondary" maxLines={2}>
-          {`Oyuncular: ${meta.cast.slice(0, 6).join(', ')}`}
+          {tx('Oyuncular: {0}', meta.cast.slice(0, 6).join(', '))}
         </Text>
       )}
     </VStack>

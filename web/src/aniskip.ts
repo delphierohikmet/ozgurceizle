@@ -41,7 +41,8 @@ export function searchTitle(title: string): string {
 
 function loadIds(): Record<string, number | null> {
   try {
-    return JSON.parse(window.localStorage.getItem(MAL_KEY) || '{}') as Record<string, number | null>;
+    const saved = JSON.parse(window.localStorage.getItem(MAL_KEY) || '{}') as Record<string, number | null> | null;
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   } catch {
     return {};
   }

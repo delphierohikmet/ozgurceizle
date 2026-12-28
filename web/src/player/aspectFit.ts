@@ -15,13 +15,14 @@
  */
 import {useEffect, useState} from 'react';
 import type {CSSProperties} from 'react';
+import {tx} from '../tx';
 
 export type VideoFit = 'smart' | 'fit' | 'fill';
 
 export const VIDEO_FIT_OPTIONS: Array<{value: VideoFit; label: string; description: string}> = [
-  {value: 'smart', label: 'Akıllı', description: 'Siyah bantları keser, ekranı doldurur (21:9 ekranlar için)'},
-  {value: 'fit', label: 'Sığdır', description: 'Görüntünün tamamı, kesme yok'},
-  {value: 'fill', label: 'Doldur', description: 'Ekranı doldurur, kenarlar kesilir'},
+  {value: 'smart', label: tx('Akıllı'), description: tx('Siyah bantları keser, ekranı doldurur (21:9 ekranlar için)')},
+  {value: 'fit', label: tx('Sığdır'), description: tx('Görüntünün tamamı, kesme yok')},
+  {value: 'fill', label: tx('Doldur'), description: tx('Ekranı doldurur, kenarlar kesilir')},
 ];
 
 const SAMPLE_W = 96;

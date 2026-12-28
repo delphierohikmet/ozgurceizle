@@ -1,19 +1,24 @@
 /**
- * Trakt.tv entegrasyonu: OAuth Device Code akışı, token saklama,
- * izlenenler/izleme listesi içe aktarma ve scrobble yardımcıları.
+ * Trakt.tv entegrasyonu: OAuth Device Code akışı, token saklama ve yenileme,
+ * izlenenler/izleme listesi içe aktarma ve (kullanıcı açarsa) izlenenleri gönderme.
  */
 import {useSyncExternalStore} from 'react';
 
 import type {EpisodeItem, MediaItem} from './api';
 import {currentTmdbId} from './artwork';
-import {markWatched} from './history';
+import {importWatchedEpisodes, markWatched} from './history';
 import {WATCH_LATER_ID, addToList} from './lists';
-import {fold} from './robot';
+import {scopedKey} from './profiles';
+import {titleKey} from './titleKey';
+import {tx} from './tx';
 
 const TRAKT_API = 'https://api.trakt.tv';
 const CLIENT_ID_KEY = 'ozgurceizle.trakt.clientId.v1';
 const CLIENT_SECRET_KEY = 'ozgurceizle.trakt.clientSecret.v1';
 const TOKEN_KEY = 'ozgurceizle.trakt.token.v1';
+const SCROBBLE_KEY = 'ozgurceizle.trakt.scrobble.v1';
+/** Süresinin dolmasına bundan az kalan belirteç, istekten önce yenilenir (saniye). */
+const REFRESH_MARGIN_S = 10 * 60;
 
 export interface TraktToken {
   accessToken: string;
@@ -52,6 +57,8 @@ export interface TraktState {
   clientSecret: string;
   token: TraktToken | null;
   connected: boolean;
+  /** Bu profilde izlenenler Trakt'a gönderilsin mi (varsayılan kapalı). */
+  scrobble: boolean;
 }
 
 function readString(key: string): string {
@@ -109,10 +116,11 @@ function buildSnapshot(): TraktState {
     clientSecret,
     token,
     connected: Boolean(clientId && token?.accessToken),
+    scrobble: readString(scopedKey(SCROBBLE_KEY)) === '1',
   };
 }
 
-let snapshot: TraktState = typeof window !== 'undefined' ? buildSnapshot() : {clientId: '', clientSecret: '', token: null, connected: false};
+let snapshot: TraktState = typeof window !== 'undefined' ? buildSnapshot() : {clientId: '', clientSecret: '', token: null, connected: false, scrobble: false};
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -146,6 +154,11 @@ export function isTraktConnected(): boolean {
   return snapshot.connected;
 }
 
+export function setTraktScrobble(on: boolean) {
+  writeString(scopedKey(SCROBBLE_KEY), on ? '1' : '');
+  emit();
+}
+
 export function disconnectTrakt() {
   saveToken(null);
   emit();
@@ -176,14 +189,14 @@ function traktHeaders(clientId: string, accessToken?: string): Record<string, st
 /** OAuth Device Code ister: kullanıcı kodu ve doğrulama adresini döner. */
 export async function requestDeviceCode(clientId = getTraktClientId()): Promise<TraktDeviceCode> {
   const cid = clientId.trim();
-  if (!cid) throw new Error('Önce Trakt Client ID gir.');
+  if (!cid) throw new Error(tx('Önce Trakt Client ID gir.'));
   const res = await fetch(`${TRAKT_API}/oauth/device/code`, {
     method: 'POST',
     headers: traktHeaders(cid),
     body: JSON.stringify({client_id: cid}),
   });
   if (!res.ok) {
-    throw new Error(`Trakt cihaz kodu alınamadı (HTTP ${res.status}). Client ID değerini kontrol et.`);
+    throw new Error(tx('Trakt cihaz kodu alınamadı (HTTP {0}). Client ID değerini kontrol et.', res.status));
   }
   const data = (await res.json()) as {
     device_code: string;
@@ -201,6 +214,87 @@ export async function requestDeviceCode(clientId = getTraktClientId()): Promise<
   };
 }
 
+interface TokenResponse {
+  access_token: string;
+  refresh_token?: string;
+  expires_in?: number;
+  created_at?: number;
+  token_type?: string;
+  scope?: string;
+}
+
+function tokenFrom(data: TokenResponse): TraktToken {
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? '',
+    expiresIn: data.expires_in ?? 86_400,
+    createdAt: data.created_at ?? Math.floor(Date.now() / 1000),
+    tokenType: data.token_type ?? 'bearer',
+    scope: data.scope ?? 'public',
+  };
+}
+
+/** Yenileme belirteci tek kullanımlıktır: aynı anda gelen istekler tek yenilemeyi paylaşır. */
+let refreshing: Promise<TraktToken | null> | null = null;
+
+/** Belirteci yeniler. Trakt reddederse bağlantı kesilir (null); ağ hatasında eskisi durur ve hata fırlatılır. */
+function refreshToken(token: TraktToken): Promise<TraktToken | null> {
+  refreshing ??= (async () => {
+    const clientId = getTraktClientId();
+    const clientSecret = getTraktClientSecret();
+    const res = await fetch(`${TRAKT_API}/oauth/token`, {
+      method: 'POST',
+      headers: traktHeaders(clientId),
+      body: JSON.stringify({
+        refresh_token: token.refreshToken,
+        client_id: clientId,
+        ...(clientSecret ? {client_secret: clientSecret} : {}),
+        redirect_uri: 'urn:ietf:wg:oauth:2.0:oob',
+        grant_type: 'refresh_token',
+      }),
+      signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
+    });
+    if (res.status === 400 || res.status === 401) {
+      disconnectTrakt();
+      return null;
+    }
+    if (!res.ok) throw new Error(tx('Trakt oturumu yenilenemedi (HTTP {0}).', res.status));
+    const next = tokenFrom((await res.json()) as TokenResponse);
+    saveToken(next);
+    emit();
+    return next;
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+function isExpiring(token: TraktToken): boolean {
+  if (!token.expiresIn || !token.createdAt) return false;
+  return Date.now() / 1000 > token.createdAt + token.expiresIn - REFRESH_MARGIN_S;
+}
+
+/** Oturumla istek atar: süresi dolmak üzere olan ya da 401 alan belirteç bir kez yenilenir. Bağlı değilse null. */
+async function traktFetch(path: string, init: RequestInit = {}): Promise<Response | null> {
+  const clientId = getTraktClientId();
+  let token = getTraktToken();
+  if (!clientId || !token?.accessToken) return null;
+  const send = (accessToken: string) =>
+    fetch(`${TRAKT_API}${path}`, {
+      ...init,
+      headers: traktHeaders(clientId, accessToken),
+      signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
+    });
+  const canRefresh = Boolean(token.refreshToken);
+  const wasExpiring = canRefresh && isExpiring(token);
+  if (wasExpiring) token = await refreshToken(token);
+  if (!token) return null;
+  const res = await send(token.accessToken);
+  if (res.status !== 401 || !canRefresh || wasExpiring) return res;
+  const renewed = await refreshToken(token);
+  return renewed ? send(renewed.accessToken) : null;
+}
+
 /** Cihaz kodu onaylandı mı diye sorar; onaylandıysa token'ı kaydeder. */
 export async function pollDeviceToken(
   deviceCode: string,
@@ -208,7 +302,7 @@ export async function pollDeviceToken(
   clientSecret = getTraktClientSecret(),
 ): Promise<TraktPollResult> {
   const cid = clientId.trim();
-  if (!cid) return {status: 'error', message: 'Trakt Client ID eksik.'};
+  if (!cid) return {status: 'error', message: tx('Trakt Client ID eksik.')};
   const body: Record<string, string> = {
     code: deviceCode,
     client_id: cid,
@@ -222,22 +316,7 @@ export async function pollDeviceToken(
   });
 
   if (res.status === 200) {
-    const data = (await res.json()) as {
-      access_token: string;
-      refresh_token?: string;
-      expires_in?: number;
-      created_at?: number;
-      token_type?: string;
-      scope?: string;
-    };
-    const token: TraktToken = {
-      accessToken: data.access_token,
-      refreshToken: data.refresh_token ?? '',
-      expiresIn: data.expires_in ?? 7776000,
-      createdAt: data.created_at ?? Math.floor(Date.now() / 1000),
-      tokenType: data.token_type ?? 'bearer',
-      scope: data.scope ?? 'public',
-    };
+    const token = tokenFrom((await res.json()) as TokenResponse);
     saveToken(token);
     emit();
     return {status: 'authorized', token};
@@ -247,9 +326,9 @@ export async function pollDeviceToken(
   if (res.status === 410) return {status: 'expired'};
   if (res.status === 418) return {status: 'denied'};
   if (res.status === 404 || res.status === 409) {
-    return {status: 'error', message: 'Cihaz kodu geçersiz ya da daha önce kullanılmış.'};
+    return {status: 'error', message: tx('Cihaz kodu geçersiz ya da daha önce kullanılmış.')};
   }
-  return {status: 'error', message: `Trakt doğrulama hatası (HTTP ${res.status}).`};
+  return {status: 'error', message: tx('Trakt doğrulama hatası (HTTP {0}).', res.status)};
 }
 
 /* ───────────────────────── İçe aktarma ───────────────────────── */
@@ -257,7 +336,7 @@ export async function pollDeviceToken(
 interface TraktMediaStub {
   title?: string;
   year?: number | null;
-  ids?: {tmdb?: number | null; imdb?: string | null};
+  ids?: {trakt?: number | null; tmdb?: number | null; imdb?: string | null};
 }
 
 interface TraktWatchedMovie {
@@ -266,18 +345,17 @@ interface TraktWatchedMovie {
 
 interface TraktWatchedShow {
   show?: TraktMediaStub;
+  seasons?: {number: number; episodes?: {number: number}[]}[];
+}
+
+interface TraktShowProgress {
+  next_episode?: {season: number; number: number; title?: string | null} | null;
 }
 
 interface TraktWatchlistItem {
   type?: 'movie' | 'show';
   movie?: TraktMediaStub;
   show?: TraktMediaStub;
-}
-
-function cleanTitle(text: string | null | undefined): string {
-  return fold(text ?? '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
 }
 
 /**
@@ -291,7 +369,7 @@ function traktMatcher(catalog: MediaItem[]) {
     const tmdbId = currentTmdbId(item);
     const idKey = tmdbId ? `${item.mediaType}:${tmdbId}` : '';
     if (idKey && !byTmdb.has(idKey)) byTmdb.set(idKey, item);
-    const titles = new Set([cleanTitle(item.title), cleanTitle(item.originalTitle)]);
+    const titles = new Set([titleKey(item.title), titleKey(item.originalTitle)]);
     for (const title of titles) {
       if (!title) continue;
       const key = `${item.mediaType}:${title}`;
@@ -307,7 +385,7 @@ function traktMatcher(catalog: MediaItem[]) {
       const byId = byTmdb.get(`${mediaType}:${tmdbId}`);
       if (byId) return byId;
     }
-    const wanted = cleanTitle(stub.title);
+    const wanted = titleKey(stub.title);
     if (!wanted) return null;
     const stubYear = stub.year ?? 0;
     return (
@@ -322,34 +400,51 @@ function traktMatcher(catalog: MediaItem[]) {
 /** Trakt yanıt vermezse istek sonsuza dek beklemesin. */
 const TRAKT_TIMEOUT_MS = 20000;
 
-async function traktGet<T>(path: string, clientId: string, accessToken: string): Promise<T> {
-  const res = await fetch(`${TRAKT_API}${path}`, {
-    method: 'GET',
-    headers: traktHeaders(clientId, accessToken),
-    signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
-  });
-  if (res.status === 401) {
-    throw new Error('Trakt oturumu geçersiz veya süresi dolmuş. Yeniden bağlan.');
+async function traktGet<T>(path: string): Promise<T> {
+  const res = await traktFetch(path);
+  if (!res || res.status === 401) {
+    throw new Error(tx('Trakt oturumu geçersiz veya süresi dolmuş. Yeniden bağlan.'));
   }
   if (!res.ok) {
-    throw new Error(`Trakt verisi alınamadı (${path}, HTTP ${res.status}).`);
+    throw new Error(tx('Trakt verisi alınamadı ({0}, HTTP {1}).', path, res.status));
   }
   return (await res.json()) as T;
 }
 
+const traktEpisode = (season: number, episode: number, title?: string | null) => ({season, episode, title: title ?? '', url: ''});
+
+/**
+ * İzlenen dizi: yalnızca gerçekten izlenen bölümler işaretlenir, sıradaki bölüm Trakt'tan
+ * sorulur. (Bir bölümü izlenen dizi de "izlenenler"de gelir; bütünüyle bitmiş sayılmaz.)
+ */
+async function importShow(item: MediaItem, row: TraktWatchedShow): Promise<void> {
+  const watched = (row.seasons ?? [])
+    .filter(s => s.number > 0)
+    .flatMap(s => (s.episodes ?? []).map(e => traktEpisode(s.number, e.number)));
+  if (watched.length === 0) return;
+  let next: ReturnType<typeof traktEpisode> | null = null;
+  const id = row.show?.ids?.trakt;
+  if (id) {
+    try {
+      const progress = await traktGet<TraktShowProgress>(`/shows/${id}/progress/watched`);
+      const ep = progress.next_episode;
+      if (ep) next = traktEpisode(ep.season, ep.number, ep.title);
+    } catch {
+      /* sıradaki bölüm bilinmeden de izlenenler işaretlenir */
+    }
+  }
+  importWatchedEpisodes(item, watched, next);
+}
+
 /** Trakt izlenen film/dizi geçmişi ile izleme listesini yerel geçmiş ve listelere aktarır. */
 export async function importTraktLibrary(catalog: MediaItem[]): Promise<TraktImportResult> {
-  const clientId = getTraktClientId();
-  const token = getTraktToken();
-  if (!clientId || !token?.accessToken) {
-    throw new Error('Trakt bağlı değil.');
-  }
+  if (!isTraktConnected()) throw new Error(tx('Trakt bağlı değil.'));
 
   const [watchedMovies, watchedShows, watchlistMovies, watchlistShows] = await Promise.all([
-    traktGet<TraktWatchedMovie[]>('/sync/watched/movies', clientId, token.accessToken),
-    traktGet<TraktWatchedShow[]>('/sync/watched/shows', clientId, token.accessToken),
-    traktGet<TraktWatchlistItem[]>('/sync/watchlist/movies', clientId, token.accessToken),
-    traktGet<TraktWatchlistItem[]>('/sync/watchlist/shows', clientId, token.accessToken),
+    traktGet<TraktWatchedMovie[]>('/sync/watched/movies'),
+    traktGet<TraktWatchedShow[]>('/sync/watched/shows'),
+    traktGet<TraktWatchlistItem[]>('/sync/watchlist/movies'),
+    traktGet<TraktWatchlistItem[]>('/sync/watchlist/shows'),
   ]);
 
   const matchTraktItem = traktMatcher(catalog);
@@ -364,7 +459,7 @@ export async function importTraktLibrary(catalog: MediaItem[]): Promise<TraktImp
   for (const row of watchedShows) {
     const match = matchTraktItem(row.show, 'series');
     if (match) {
-      markWatched(match);
+      await importShow(match, row);
       watchedMatched += 1;
     }
   }
@@ -421,26 +516,44 @@ async function sendScrobble(
   progressPercent: number,
   episode?: EpisodeItem | null,
 ): Promise<boolean> {
-  const clientId = getTraktClientId();
-  const token = getTraktToken();
-  if (!clientId || !token?.accessToken) return false;
   try {
-    const res = await fetch(`${TRAKT_API}/scrobble/${endpoint}`, {
+    const res = await traktFetch(`/scrobble/${endpoint}`, {
       method: 'POST',
-      headers: traktHeaders(clientId, token.accessToken),
       body: JSON.stringify(scrobblePayload(item, progressPercent, episode)),
-      signal: AbortSignal.timeout(TRAKT_TIMEOUT_MS),
     });
-    return res.ok;
+    return Boolean(res?.ok);
   } catch {
     return false;
   }
 }
 
-export function scrobbleStart(item: MediaItem, progressPercent: number, episode?: EpisodeItem | null): Promise<boolean> {
-  return sendScrobble('start', item, progressPercent, episode);
+export interface Scrobbler {
+  /** Oynatıcı durumu; yalnızca oynuyor/duraklatıldı değişince istek gider. */
+  update(isPlaying: boolean, position: number, duration: number): void;
+  /** Oynatıcı kapandı ya da içerik bitti. Trakt %80 ve üstünü "izlendi" sayar. */
+  stop(position: number, duration: number): void;
 }
 
-export function scrobbleStop(item: MediaItem, progressPercent: number, episode?: EpisodeItem | null): Promise<boolean> {
-  return sendScrobble('stop', item, progressPercent, episode);
+/** Bir film ya da bölümün oynatma oturumu. Kullanıcı göndermeyi açmadıysa hiçbir istek atmaz. */
+export function createScrobbler(item: MediaItem, episode: EpisodeItem | null): Scrobbler {
+  let sent: 'start' | 'pause' | null = null;
+  // İstekler sırayla gider: geç biten bir "start", ardından gelen "stop"un üstüne yazmasın.
+  let queue: Promise<unknown> = Promise.resolve();
+  const send = (endpoint: 'start' | 'pause' | 'stop', position: number, duration: number) => {
+    queue = queue.then(() => sendScrobble(endpoint, item, (position / duration) * 100, episode));
+  };
+  const isOn = (duration: number) => snapshot.scrobble && snapshot.connected && Number.isFinite(duration) && duration > 0;
+  return {
+    update(isPlaying, position, duration) {
+      const state = isPlaying ? 'start' : 'pause';
+      if (sent === state || (!isPlaying && sent === null) || !isOn(duration)) return;
+      sent = state;
+      send(state, position, duration);
+    },
+    stop(position, duration) {
+      if (sent === null || !isOn(duration)) return;
+      sent = null;
+      send('stop', position, duration);
+    },
+  };
 }

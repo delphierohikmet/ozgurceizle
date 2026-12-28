@@ -1,6 +1,7 @@
 import {useMemo, useState} from 'react';
 import {VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
+import {tx} from './tx';
 
 type NoteBlock =
   | {kind: 'image'; url: string; alt: string}
@@ -27,7 +28,7 @@ export function parseReleaseNotes(raw: string): NoteBlock[] {
 
     const img = /^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/.exec(line);
     if (img) {
-      blocks.push({kind: 'image', alt: img[1] || 'Arayüz önizlemesi', url: img[2]});
+      blocks.push({kind: 'image', alt: img[1] || tx('Arayüz önizlemesi'), url: img[2]});
       continue;
     }
 
@@ -103,7 +104,7 @@ export function ReleaseNotesView({notes, compact = false}: {notes: string; compa
       })}
       {hiddenCount > 0 && (
         <Text type="supporting" color="secondary">
-          {`…ve ${hiddenCount} madde daha`}
+          {tx('…ve {0} madde daha', hiddenCount)}
         </Text>
       )}
     </VStack>

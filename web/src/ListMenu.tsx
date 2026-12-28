@@ -12,6 +12,7 @@ import {BookmarkSimple, Check, Plus} from '@phosphor-icons/react';
 
 import type {MediaItem} from './api';
 import {addToList, createList, toggleInList, useListIdsFor, useLists} from './lists';
+import {tx} from './tx';
 
 /** Small dialog that asks for a list name (new list or rename). */
 export function ListNameDialog({
@@ -38,16 +39,16 @@ export function ListNameDialog({
       <Layout
         header={<DialogHeader title={title} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={2}>
-              <Text weight="semibold">Liste adı</Text>
+              <Text weight="semibold">{tx('Liste adı')}</Text>
               <TextInput
-                label="Liste adı"
+                label={tx('Liste adı')}
                 isLabelHidden
                 value={name}
                 onChange={setName}
                 onEnter={submit}
-                placeholder="Örn. Hafta sonu filmleri"
+                placeholder={tx('Örn. Hafta sonu filmleri')}
                 hasAutoFocus
                 width="100%"
               />
@@ -57,7 +58,7 @@ export function ListNameDialog({
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Vazgeç" variant="secondary" onClick={onClose} />
+              <Button label={tx('Vazgeç')} variant="secondary" onClick={onClose} />
               <Button label={confirmLabel} variant="primary" isDisabled={!name.trim()} onClick={submit} />
             </HStack>
           </LayoutFooter>
@@ -77,7 +78,7 @@ export function AddToListButton({item, size = 'lg'}: {item: MediaItem; size?: 'm
   const inLists = useListIdsFor(item);
   const [isNaming, setIsNaming] = useState(false);
 
-  const label = inLists.size > 0 ? `Listede (${inLists.size})` : 'Listeye ekle';
+  const label = inLists.size > 0 ? tx('Listede ({0})', inLists.size) : tx('Listeye ekle');
 
   return (
     <>
@@ -88,29 +89,29 @@ export function AddToListButton({item, size = 'lg'}: {item: MediaItem; size?: 'm
           ...lists.map(list => ({
             id: list.id,
             label: list.name,
-            description: `${list.entries.length} içerik`,
+            description: tx('{0} içerik', list.entries.length),
             endContent: inLists.has(list.id) ? <Icon icon={Check} color="accent" /> : undefined,
             onClick: () => {
               const had = inLists.has(list.id);
               toggleInList(list.id, item);
               showToast({
-                body: had ? `“${list.name}” listesinden çıkarıldı` : `“${list.name}” listesine eklendi`,
+                body: had ? tx('“{0}” listesinden çıkarıldı', list.name) : tx('“{0}” listesine eklendi', list.name),
                 uniqueID: 'list-toggle',
               });
             },
           })),
           {type: 'divider' as const},
-          {id: 'new', label: 'Yeni liste…', icon: <Icon icon={Plus} />, onClick: () => setIsNaming(true)},
+          {id: 'new', label: tx('Yeni liste…'), icon: <Icon icon={Plus} />, onClick: () => setIsNaming(true)},
         ]}
       />
       {isNaming && (
         <ListNameDialog
-          title="Yeni liste"
-          confirmLabel="Oluştur ve ekle"
+          title={tx('Yeni liste')}
+          confirmLabel={tx('Oluştur ve ekle')}
           onConfirm={name => {
             const id = createList(name);
             addToList(id, item);
-            showToast({body: `“${name}” oluşturuldu, ${item.title} eklendi`, uniqueID: 'list-toggle'});
+            showToast({body: tx('“{0}” oluşturuldu, {1} eklendi', name, item.title), uniqueID: 'list-toggle'});
           }}
           onClose={() => setIsNaming(false)}
         />

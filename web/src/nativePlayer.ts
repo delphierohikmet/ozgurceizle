@@ -6,6 +6,7 @@ import {addWatchTime} from './stats';
 import {setBackgroundPaused} from './background';
 import {getSettings} from './settings';
 import {sourceDisplayName} from './sourceLabel';
+import {createScrobbler} from './trakt';
 
 /** Yerel oynatıcı açıkken izleme geçmişi en çok bu aralıkla yazılır. */
 const HISTORY_EVERY_MS = 30_000;
@@ -114,6 +115,8 @@ export function playNatively(
    * Son konum bellekte tutulur; yarım dakikada bir ve oynatıcı kapanınca yazılır.
    */
   let pending: {position: number; duration: number} | null = null;
+  const scrobbler = target ? createScrobbler(target.item, target.episode) : null;
+  let lastDuration = 0;
   let savedAt = Date.now();
   let goneTimer: number | undefined;
   const flush = () => {
@@ -130,6 +133,7 @@ export function playNatively(
     isClosed = true;
     window.clearTimeout(goneTimer);
     flush();
+    scrobbler?.stop(last, lastDuration);
     // Araya yeni bir oynatma girdiyse duraklatma ve kapanış onundur; dokunulmaz.
     if (releaseNative === release) {
       setBackgroundPaused(false);
@@ -142,6 +146,7 @@ export function playNatively(
       ? (position, duration) => {
           const delta = position - last;
           last = position;
+          lastDuration = duration;
           if (delta > 0 && delta <= 15) addWatchTime(delta, target.episode ? 'series' : 'movie', target.item.title);
           pending = {position, duration};
           if (isClosed) {
@@ -149,6 +154,7 @@ export function playNatively(
             flush();
             return;
           }
+          if (delta > 0) scrobbler?.update(true, position, duration);
           if (Date.now() - savedAt >= HISTORY_EVERY_MS) flush();
           // Bildirimler kesilince (oynatıcı kapandı) son konum yazılır, taramalar sürer.
           setBackgroundPaused(true);

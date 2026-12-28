@@ -4,6 +4,7 @@ import {Carousel} from '@astryxdesign/core/Carousel';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Icon} from '@astryxdesign/core/Icon';
 import {isTvForced} from './tv';
+import {tx} from './tx';
 import styles from './rail.module.css';
 
 /**
@@ -97,8 +98,8 @@ export function Rail({
               size="lg"
               variant="secondary"
               elevation="med"
-              tooltip="Geri kaydır"
-              label="Geri kaydır"
+              tooltip={tx('Geri kaydır')}
+              label={tx('Geri kaydır')}
               icon={<Icon icon="chevronLeft" size="md" />}
               isDisabled={!edges.start}
               onClick={() => page(-1)}
@@ -109,8 +110,8 @@ export function Rail({
               size="lg"
               variant="secondary"
               elevation="med"
-              tooltip="İleri kaydır"
-              label="İleri kaydır"
+              tooltip={tx('İleri kaydır')}
+              label={tx('İleri kaydır')}
               icon={<Icon icon="chevronRight" size="md" />}
               isDisabled={!edges.end}
               onClick={() => page(1)}

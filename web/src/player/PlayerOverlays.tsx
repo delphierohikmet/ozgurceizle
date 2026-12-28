@@ -4,6 +4,7 @@ import { Spinner } from '@astryxdesign/core/Spinner';
 import { ArrowCounterClockwise, CaretDoubleLeft, CaretDoubleRight, FastForward, WarningCircle } from '@phosphor-icons/react';
 import type { GestureFeedback } from './usePlayerGestures.ts';
 import { formatTime } from './playerUtils.ts';
+import {tx} from '../tx';
 import styles from './player.module.css';
 
 /** Çift dokunma dalgası, kaydırma önizlemesi ve 2× hız rozeti. */
@@ -14,7 +15,7 @@ export function GestureFeedbackView({ feedback }: { feedback: GestureFeedback | 
     return (
       <div key={feedback.key} className={styles.ripple} data-side={feedback.side} aria-hidden="true">
         <Icon weight="fill" />
-        <span>{feedback.side === 'left' ? '−' : '+'}{feedback.amount} sn</span>
+        <span>{feedback.side === 'left' ? '−' : '+'}{feedback.amount} {tx('sn')}</span>
       </div>
     );
   }
@@ -23,20 +24,20 @@ export function GestureFeedbackView({ feedback }: { feedback: GestureFeedback | 
     return (
       <div className={styles.pill} role="status">
         {formatTime(feedback.time)}
-        <small>/ {formatTime(feedback.duration)} · {delta >= 0 ? '+' : '−'}{Math.abs(delta)} sn</small>
+        <small>/ {formatTime(feedback.duration)} · {delta >= 0 ? '+' : '−'}{Math.abs(delta)} {tx('sn')}</small>
       </div>
     );
   }
   return (
     <div className={styles.pill} role="status">
-      <FastForward weight="fill" aria-hidden="true" /> 2× hız
+      <FastForward weight="fill" aria-hidden="true" /> {tx('2× hız')}
     </div>
   );
 }
 
 /** Yükleniyor / arabelleğe alınıyor göstergesi (arka planı karartmaz). */
 export function LoadingOverlay({
-  label = 'Yükleniyor', title, logo, detail,
+  label = tx('Yükleniyor'), title, logo, detail,
 }: { label?: string; title?: string; logo?: string; detail?: string }) {
   return (
     <div className={styles.status} role="status" aria-live="polite">
@@ -65,7 +66,7 @@ export function ErrorOverlay({ message, hint, onRetry, actions }: ErrorOverlayPr
       {(onRetry || actions) && (
         <div className={styles.statusActions}>
           {onRetry && (
-            <Button variant="primary" label="Yeniden dene" icon={<ArrowCounterClockwise aria-hidden="true" />} onClick={onRetry} />
+            <Button variant="primary" label={tx('Yeniden dene')} icon={<ArrowCounterClockwise aria-hidden="true" />} onClick={onRetry} />
           )}
           {actions}
         </div>

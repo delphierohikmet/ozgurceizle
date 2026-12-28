@@ -23,7 +23,8 @@ export function cachedCatalog(): {savedAt: number; items: MediaItem[]} | null {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as {savedAt: number; items: MediaItem[]};
-    return Array.isArray(data.items) && data.items.length > 0 ? data : null;
+    const items = Array.isArray(data?.items) ? data.items.filter(i => typeof i?.title === 'string' && typeof i.url === 'string') : [];
+    return items.length > 0 ? {savedAt: data.savedAt, items} : null;
   } catch {
     return null;
   }

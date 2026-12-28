@@ -18,6 +18,7 @@ import {clockLabel, useGuide} from './liveChannels';
 import {hasReminder, toggleReminder, useReminders} from './liveExtras';
 import {limitMessage, watchLimit} from './parental';
 import {addWatchTime} from './stats';
+import {tx} from './tx';
 import styles from './live.module.css';
 
 /* ───────────────────────── Rehber ızgarası ───────────────────────── */
@@ -77,11 +78,11 @@ export function GuideDialog({
     const on = toggleReminder({
       channelId: channel.id,
       channelName: channel.name,
-      title: programme.title || 'Program',
+      title: programme.title || tx('Program'),
       start: programme.start,
     });
     showToast({
-      body: on ? `${channel.name} · ${clockLabel(programme.start)} ${programme.title}: 5 dakika önce hatırlatılacak` : 'Hatırlatıcı kaldırıldı',
+      body: on ? tx('{0} · {1} {2}: 5 dakika önce hatırlatılacak', channel.name, clockLabel(programme.start), programme.title) : tx('Hatırlatıcı kaldırıldı'),
       uniqueID: 'live-reminder',
     });
   };
@@ -89,22 +90,22 @@ export function GuideDialog({
   return (
     <Dialog isOpen width={1200} maxHeight="92dvh" onOpenChange={open => !open && onClose()}>
       <Layout
-        header={<DialogHeader title="Yayın rehberi" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Yayın rehberi')} onOpenChange={open => !open && onClose()} />}
         content={
           <LayoutContent padding={0}>
             {rows.length === 0 ? (
               <Center padding={6}>
                 <EmptyState
                   isCompact
-                  title="Rehber bilgisi yok"
-                  description="Listelerinde yayın rehberi (XMLTV) adresi yoksa “Listeler” penceresinden ekleyebilirsin."
+                  title={tx('Rehber bilgisi yok')}
+                  description={tx('Listelerinde yayın rehberi (XMLTV) adresi yoksa “Listeler” penceresinden ekleyebilirsin.')}
                 />
               </Center>
             ) : (
               <div className={styles.guide}>
                 <div className={styles.guideInner} style={{width: width + 180}}>
                   <div className={styles.guideHead}>
-                    <div className={styles.guideCorner}>Kanal</div>
+                    <div className={styles.guideCorner}>{tx('Kanal')}</div>
                     <div className={styles.guideTicks} style={{width}}>
                       {ticks.map(time => (
                         <span key={time} className={styles.guideTick} style={{left: x(time)}}>
@@ -133,9 +134,9 @@ export function GuideDialog({
                               data-reminder={hasReminder(reminders, channel.id, programme.start)}
                               style={{left, width: blockWidth}}
                               title={`${clockLabel(programme.start)}–${clockLabel(programme.stop)} ${programme.title}${programme.desc ? `\n${programme.desc}` : ''}`}
-                              aria-label={`${channel.name}, ${clockLabel(programme.start)}, ${programme.title}. ${isNow ? 'Kanalı aç' : 'Hatırlatıcı kur'}`}
+                              aria-label={`${channel.name}, ${clockLabel(programme.start)}, ${programme.title}. ${isNow ? tx('Kanalı aç') : tx('Hatırlatıcı kur')}`}
                               onClick={() => press(channel, programme)}>
-                              <strong>{programme.title || 'Program'}</strong>
+                              <strong>{programme.title || tx('Program')}</strong>
                               <span>{clockLabel(programme.start)}</span>
                             </button>
                           );
@@ -220,12 +221,12 @@ function Tile({
         onClick={onActivate}
         onError={() => setHasFailed(true)}
       />
-      {hasFailed && <span className={styles.tileError}>Yayın açılmadı</span>}
+      {hasFailed && <span className={styles.tileError}>{tx('Yayın açılmadı')}</span>}
       <div className={styles.tileBar}>
         {isActive && <Icon icon={SpeakerHigh} size="sm" />}
         <StackItem size="fill">
           <Selector
-            label="Kanal"
+            label={tx('Kanal')}
             isLabelHidden
             size="sm"
             options={tileOptions}
@@ -233,7 +234,7 @@ function Tile({
             onChange={value => value && onChange(value)}
           />
         </StackItem>
-        <IconButton label={`${channel.name} kanalını tam oynatıcıda aç`} tooltip="Tam oynatıcıda aç" variant="ghost" size="sm" icon={<Icon icon={ArrowsOut} />} onClick={onOpen} />
+        <IconButton label={tx('{0} kanalını tam oynatıcıda aç', channel.name)} tooltip={tx('Tam oynatıcıda aç')} variant="ghost" size="sm" icon={<Icon icon={ArrowsOut} />} onClick={onOpen} />
       </div>
     </div>
   );
@@ -270,7 +271,7 @@ export function MultiViewDialog({
   useEffect(() => {
     const timer = window.setInterval(() => {
       const videos = Array.from(surface.current?.querySelectorAll('video') ?? []);
-      if (videos.some(v => !v.paused && !v.ended && v.readyState > 2)) addWatchTime(TICK_SECONDS, 'live', 'Çoklu ekran');
+      if (videos.some(v => !v.paused && !v.ended && v.readyState > 2)) addWatchTime(TICK_SECONDS, 'live', tx('Çoklu ekran'));
       setLimit(limitMessage(watchLimit()));
     }, TICK_SECONDS * 1000);
     return () => window.clearInterval(timer);
@@ -283,32 +284,32 @@ export function MultiViewDialog({
     .filter((c): c is LiveChannel => Boolean(c));
 
   return (
-    <Dialog isOpen variant="fullscreen" padding={0} aria-label="Çoklu ekran" onOpenChange={open => !open && onClose()}>
+    <Dialog isOpen variant="fullscreen" padding={0} aria-label={tx('Çoklu ekran')} onOpenChange={open => !open && onClose()}>
       <Layout
         header={
           <LayoutHeader hasDivider padding={3}>
             <HStack gap={3} vAlign="center">
               <StackItem size="fill">
-                <Heading level={3}>Çoklu ekran</Heading>
+                <Heading level={3}>{tx('Çoklu ekran')}</Heading>
                 <Text type="supporting" color="secondary">
-                  Ses, tıkladığın pencereden gelir.
+                  {tx('Ses, tıkladığın pencereden gelir.')}
                 </Text>
               </StackItem>
-              <Button label="2 ekran" variant={count === 2 ? 'primary' : 'secondary'} onClick={() => setCount(2)} />
+              <Button label={tx('2 ekran')} variant={count === 2 ? 'primary' : 'secondary'} onClick={() => setCount(2)} />
               <Button
-                label="4 ekran"
+                label={tx('4 ekran')}
                 variant={count === 4 ? 'primary' : 'secondary'}
                 isDisabled={channels.length < 4}
                 onClick={() => setCount(4)}
               />
-              <IconButton label="Kapat" tooltip="Kapat (Esc)" variant="secondary" icon={<Icon icon={X} />} onClick={onClose} />
+              <IconButton label={tx('Kapat')} tooltip={tx('Kapat (Esc)')} variant="secondary" icon={<Icon icon={X} />} onClick={onClose} />
             </HStack>
           </LayoutHeader>
         }
         content={
           <LayoutContent padding={0} isScrollable={false}>
             {limit ? (
-              <EmptyState title={limit.title} description={limit.description} actions={<Button label="Kapat" variant="primary" onClick={onClose} />} />
+              <EmptyState title={limit.title} description={limit.description} actions={<Button label={tx('Kapat')} variant="primary" onClick={onClose} />} />
             ) : (
             <div ref={surface} className={styles.multi} data-count={count}>
               {tiles.map((channel, index) => (

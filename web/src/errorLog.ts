@@ -23,7 +23,7 @@ function read(): LogEntry[] {
   try {
     const raw = window.localStorage.getItem(KEY);
     const value: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(value) ? (value as LogEntry[]) : [];
+    return Array.isArray(value) ? (value as LogEntry[]).filter(e => typeof e?.message === 'string') : [];
   } catch {
     return [];
   }
@@ -33,10 +33,12 @@ let entries: LogEntry[] = typeof window === 'undefined' ? [] : read();
 let saveTimer: number | undefined;
 
 /** Adreslerdeki yol ve sorgu atılır (imzalı bağlantı, içerik adı taşıyabilir). */
-function scrub(text: string): string {
+export function scrub(text: string): string {
   return text
-    .replace(/https?:\/\/([^/\s"')]+)[^\s"')]*/g, 'http://$1/…')
+    // Alan adından önceki "kullanıcı:şifre@" da atılır.
+    .replace(/https?:\/\/(?:[^/\s"')@]*@)*([^/\s"')?#@]+)[^\s"')]*/g, 'http://$1/…')
     .replace(/[A-Za-z]:\\[^\s"')]+/g, '…')
+    .replace(/\/(?:Users|home|data\/user)\/[^\s"')]+/g, '…')
     .slice(0, MAX_TEXT);
 }
 

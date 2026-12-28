@@ -11,6 +11,8 @@ import type {MediaItem} from './api';
 import {historyKey} from './history';
 import {backgroundTurn} from './background';
 import {readStorage, writeStorage} from './player/playerUtils';
+import {parseRecord} from './storage';
+import {tx} from './tx';
 
 export interface MediaMeta {
   genres: string[];
@@ -43,8 +45,7 @@ export const GENRES = [
 let store: Record<string, Stored> = readStorage<Record<string, Stored>>(
   STORAGE_KEY,
   raw => {
-    const v: unknown = JSON.parse(raw);
-    return v && typeof v === 'object' ? (v as Record<string, Stored>) : undefined;
+    return parseRecord<Stored>(raw, 'object');
   },
   {},
 );
@@ -199,11 +200,11 @@ export function durationLabel(min: number | null): string | null {
   if (!min) return null;
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return h ? `${h} sa ${m ? `${m} dk` : ''}`.trim() : `${m} dk`;
+  return h ? (m ? tx('{0} sa {1} dk', h, m) : tx('{0} sa', h)) : tx('{0} dk', m);
 }
 
 /** A card's genre line: re-renders only when this title's genres change. */
 export function useMetaGenres(item: MediaItem, count = 2): string {
   const key = historyKey(item);
-  return useSyncExternalStore(subscribe, () => store[key]?.genres.slice(0, count).join(', ') ?? '');
+  return useSyncExternalStore(subscribe, () => store[key]?.genres.slice(0, count).map(g => tx(g)).join(', ') ?? '');
 }

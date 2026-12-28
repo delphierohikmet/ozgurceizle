@@ -5,6 +5,7 @@
  */
 import type {StreamResult, StreamVariant} from './api';
 import {scopedKey} from './profiles';
+import {parseRecord, saveLocal} from './storage';
 import {getSettings} from './settings';
 
 export type AudioKind = 'Dublaj' | 'Altyazılı';
@@ -18,12 +19,7 @@ export function audioKindOf(label: string): AudioKind | null {
 }
 
 function readMap(): Record<string, AudioKind> {
-  try {
-    const raw = window.localStorage.getItem(scopedKey(KEY));
-    return raw ? (JSON.parse(raw) as Record<string, AudioKind>) : {};
-  } catch {
-    return {};
-  }
+  return parseRecord(window.localStorage.getItem(scopedKey(KEY)), 'string');
 }
 
 /** Dizide seçilen ses türünü hatırlar. */
@@ -33,11 +29,7 @@ export function rememberAudio(seriesUrl: string, variant: StreamVariant | undefi
   const map = readMap();
   if (map[seriesUrl] === kind) return;
   map[seriesUrl] = kind;
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(map));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(map));
 }
 
 function preferred(seriesUrl: string | null): AudioKind | null {

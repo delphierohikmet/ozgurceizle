@@ -25,6 +25,7 @@ import {continueEpisode, episodeKey, remainingLabel, useHistoryEntry} from './hi
 import {AddToListButton} from './ListMenu';
 import {MetaInfo} from './MetaInfo';
 import {markSeen} from './follow';
+import {tx} from './tx';
 
 interface SeriesDialogProps {
   item: MediaItem;
@@ -70,7 +71,7 @@ export function SeriesDialog({
         onResolved(merged);
       })
       .catch(err => {
-        if (!cancelled) showToast({body: `Bölümler alınamadı: ${errorText(err)}`, type: 'error'});
+        if (!cancelled) showToast({body: tx('Bölümler alınamadı: {0}', errorText(err)), type: 'error'});
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -135,8 +136,8 @@ export function SeriesDialog({
   };
 
   const subtitle = isLoading
-    ? 'Sezonlar yükleniyor…'
-    : `${seasons.length} sezon • ${episodes.length} bölüm • ${providerSummary(item)}`;
+    ? tx('Sezonlar yükleniyor…')
+    : tx('{0} sezon • {1} bölüm • {2}', seasons.length, episodes.length, providerSummary(item));
 
   return (
     <Dialog isOpen onOpenChange={open => !open && onClose()} width={960} maxHeight="88dvh">
@@ -160,7 +161,7 @@ export function SeriesDialog({
             <StackItem size="fill">
               <VStack gap={4}>
                 <HStack gap={2} wrap="wrap">
-                  <Token label="Dizi" size="sm" color="purple" />
+                  <Token label={tx('Dizi')} size="sm" color="purple" />
                   {item.year && <Token label={item.year} size="sm" />}
                   {item.rating && <Token label={item.rating} size="sm" color="yellow" icon={<Icon icon={Star} />} />}
                   {showSites ? (
@@ -189,7 +190,7 @@ export function SeriesDialog({
                 <HStack gap={2} wrap="wrap">
                   {resume && (
                     <Button
-                      label={`Devam et: ${episodeTitle(resume.episode)}`}
+                      label={tx('Devam et: {0}', episodeTitle(resume.episode))}
                       variant="primary"
                       size="lg"
                       icon={<Icon icon={Play} />}
@@ -200,8 +201,8 @@ export function SeriesDialog({
                   <Button
                     label={
                       episodes.length > 0
-                        ? `${resume ? 'Baştan başla: ' : ''}${episodeTitle(episodes[0])}${resume ? '' : ' oynat'}`
-                        : 'Oynat'
+                        ? `${resume ? tx('Baştan başla: ') : ''}${episodeTitle(episodes[0])}${resume ? '' : ' oynat'}`
+                        : tx('Oynat')
                     }
                     variant={resume ? 'secondary' : 'primary'}
                     size="lg"
@@ -218,28 +219,28 @@ export function SeriesDialog({
 
           {isLoading ? (
             <Center padding={8}>
-              <Spinner size="lg" label="Sezon ve bölümler getiriliyor" />
+              <Spinner size="lg" label={tx('Sezon ve bölümler getiriliyor')} />
             </Center>
           ) : episodes.length === 0 ? (
             <EmptyState
               isCompact
-              title="Bölüm listesi bulunamadı"
-              description="Bu kaynak bölüm listesi vermiyor; Oynat ile doğrudan açmayı deneyin."
+              title={tx('Bölüm listesi bulunamadı')}
+              description={tx('Bu kaynak bölüm listesi vermiyor; Oynat ile doğrudan açmayı deneyin.')}
             />
           ) : (
             <VStack gap={3}>
               <HStack gap={3} vAlign="center">
                 <StackItem size="fill">
-                  <Heading level={3}>Bölümler</Heading>
+                  <Heading level={3}>{tx('Bölümler')}</Heading>
                 </StackItem>
                 <Text type="supporting" color="secondary">
-                  {seasonEpisodes.length} bölüm
+                  {seasonEpisodes.length} {tx('bölüm')}
                 </Text>
               </HStack>
               {seasons.length > 1 && (
                 <TabList value={season} onChange={setSeason} hasDivider>
                   {seasons.map(s => (
-                    <Tab key={s} value={String(s)} label={s === 0 ? 'Özel bölümler' : `${s}. Sezon`} />
+                    <Tab key={s} value={String(s)} label={s === 0 ? tx('Özel bölümler') : tx('{0}. Sezon', s)} />
                   ))}
                 </TabList>
               )}
@@ -252,7 +253,7 @@ export function SeriesDialog({
                   return (
                     <ListItem
                       key={ep.url}
-                      label={`${ep.episode}. Bölüm`}
+                      label={tx('{0}. Bölüm', ep.episode)}
                       description={ep.title && ep.title !== `${ep.season}. Sezon ${ep.episode}. Bölüm` ? ep.title : undefined}
                       startContent={
                         pendingUrl === ep.url ? (
@@ -263,9 +264,9 @@ export function SeriesDialog({
                       }
                       endContent={
                         isCurrent ? (
-                          <Token label="İzleniyor" size="sm" color="blue" />
+                          <Token label={tx('İzleniyor')} size="sm" color="blue" />
                         ) : watched ? (
-                          <Token label="İzlendi" size="sm" color="green" icon={<Icon icon={CheckCircle} />} />
+                          <Token label={tx('İzlendi')} size="sm" color="green" icon={<Icon icon={CheckCircle} />} />
                         ) : left ? (
                           <Token label={left} size="sm" />
                         ) : undefined

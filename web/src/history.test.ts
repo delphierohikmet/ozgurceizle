@@ -139,6 +139,52 @@ describe('dizi ilerlemesi', () => {
   });
 });
 
+describe('elle işaretleme', () => {
+  const episodes = [sampleEpisode(1, 1), sampleEpisode(1, 2), sampleEpisode(2, 1), sampleEpisode(2, 2)];
+  const show = sampleItem('Örnek Dizi', {mediaType: 'series', episodes});
+
+  it('son bölümün işareti kalkınca dizi izlenmiş görünmez', async () => {
+    const history = await freshHistory();
+    history.markWatched(show);
+    expect(history.isWatched(show)).toBe(true);
+    history.unmarkEpisodes(show, [episodes[3]!]);
+    expect(history.isWatched(show)).toBe(false);
+    expect(history.continueEpisode(history.historyEntryFor(show))?.episode).toEqual(episodes[3]);
+  });
+
+  it('bütün işaretler kalkınca kayıt silinir', async () => {
+    const history = await freshHistory();
+    history.markWatched(show);
+    history.unmarkEpisodes(show, episodes);
+    expect(history.historyEntryFor(show)).toBeNull();
+  });
+
+  it('önceki sezonu işaretlemek ileride izlenen bölümü sıradaki yapmaz', async () => {
+    const history = await freshHistory();
+    history.recordProgress(show, episodes[2]!, 1190, 1200);
+    history.markWatched(show, episodes.slice(0, 2));
+    expect(history.continueEpisode(history.historyEntryFor(show))?.episode).toEqual(episodes[3]);
+  });
+
+  it('dışarıdan gelen bölümler ilerideki kaydı geri almaz', async () => {
+    const history = await freshHistory();
+    history.recordProgress(show, episodes[2]!, 300, 1200);
+    history.importWatchedEpisodes(show, episodes.slice(0, 2), episodes[2]!);
+    const entry = history.historyEntryFor(show)!;
+    expect(Object.keys(entry.episodes).sort()).toEqual(['s1e1', 's1e2', 's2e1']);
+    expect(history.resumePosition(show, episodes[2]!)).toBe(300);
+  });
+
+  it('eski boş anahtarlı kayıt açılışta kendi anahtarına taşınır, bozuk kayıt atılır', async () => {
+    const film = sampleItem('기생충');
+    const entry = {position: 60, duration: 600, finished: false, updatedAt: 1, key: 'movie|', item: film, episode: null, next: null, episodes: {}};
+    window.localStorage.setItem('ozgurceizle.history.v1', JSON.stringify({'movie|': entry, 'movie|bozuk': null}));
+    const history = await freshHistory(true);
+    expect(history.historyEntries()).toHaveLength(1);
+    expect(history.resumePosition(film, null)).toBe(60);
+  });
+});
+
 describe('etiketler', () => {
   it('kalan süre dakika ve saat olarak yazılır', async () => {
     const {remainingLabel} = await freshHistory();

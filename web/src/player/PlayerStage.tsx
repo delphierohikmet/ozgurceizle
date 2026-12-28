@@ -3,6 +3,7 @@ import type { PlayerStageProps } from './player.types.ts';
 import { PlayerChromeContext } from './PlayerChromeContext.ts';
 import type { PlayerChrome } from './PlayerChromeContext.ts';
 import { useAutoHide } from './useAutoHide.ts';
+import {tx} from '../tx';
 import styles from './stage.module.css';
 
 /**
@@ -39,7 +40,7 @@ const PlayerStage = forwardRef<HTMLElement, PlayerStageProps>(({ children, contr
         data-fullscreen={fullscreen ? fullscreenMode ?? undefined : undefined}
         data-player-fullscreen={fullscreen ? fullscreenMode ?? undefined : undefined}
         data-player-stage=""
-        aria-label={label || 'Ortak video oynatıcı'}
+        aria-label={label || tx('Ortak video oynatıcı')}
         onPointerMove={controls ? (event) => { if (event.pointerType === 'mouse') auto.show(); } : undefined}
         onMouseLeave={controls ? auto.hide : undefined}
       >

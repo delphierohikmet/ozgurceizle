@@ -24,6 +24,7 @@ import {ageOf, departmentName, formatDate, useTmdbPerson} from './tmdbData';
 import type {PersonCredit, TmdbPerson} from './tmdbData';
 import {TmdbTitleCard, matchCatalog} from './TmdbCards';
 import type {TmdbTitle} from './TmdbCards';
+import {tx} from './tx';
 import styles from './detail.module.css';
 
 type CreditTab = 'all' | 'movie' | 'tv' | 'crew';
@@ -52,27 +53,27 @@ export function PersonPage({
       isOpen
       variant="fullscreen"
       padding={0}
-      aria-label={person.status === 'ready' ? person.data.name : 'Kişi'}
+      aria-label={person.status === 'ready' ? person.data.name : tx('Kişi')}
       onOpenChange={open => !open && onClose()}>
       <VStack gap={0} className={styles.page}>
         <HStack gap={2} justify="between" padding={4}>
           {canGoBack ? (
-            <IconButton label="Geri" tooltip="Geri" variant="secondary" icon={<Icon icon={ArrowLeft} />} onClick={onBack} />
+            <IconButton label={tx('Geri')} tooltip={tx('Geri')} variant="secondary" icon={<Icon icon={ArrowLeft} />} onClick={onBack} />
           ) : (
             <span />
           )}
-          <IconButton label="Kapat" tooltip="Kapat (Esc)" variant="secondary" icon={<Icon icon={X} />} onClick={onClose} />
+          <IconButton label={tx('Kapat')} tooltip={tx('Kapat (Esc)')} variant="secondary" icon={<Icon icon={X} />} onClick={onClose} />
         </HStack>
         {person.status === 'loading' ? (
           <Center padding={10}>
-            <Spinner size="lg" label="Kişi bilgileri getiriliyor" />
+            <Spinner size="lg" label={tx('Kişi bilgileri getiriliyor')} />
           </Center>
         ) : person.status === 'ready' ? (
           <PersonBody person={person.data} catalog={catalog} onOpenTitle={onOpenTitle} />
         ) : (
           <EmptyState
-            title="Kişi bilgileri alınamadı"
-            description={person.status === 'error' ? person.error : 'TMDB anahtarı gerekli: Ayarlar → Görseller (TMDB).'}
+            title={tx('Kişi bilgileri alınamadı')}
+            description={person.status === 'error' ? person.error : tx('TMDB anahtarı gerekli: Ayarlar → Araçlar → API anahtarları.')}
           />
         )}
       </VStack>
@@ -128,17 +129,17 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
       ['Instagram', person.instagramId ? `https://www.instagram.com/${person.instagramId}/` : null],
       ['X', person.twitterId ? `https://x.com/${person.twitterId}` : null],
       ['Facebook', person.facebookId ? `https://www.facebook.com/${person.facebookId}` : null],
-      ['Web sitesi', person.homepage],
+      [tx('Web sitesi'), person.homepage],
       ['TMDB', `https://www.themoviedb.org/person/${person.id}`],
     ] as Array<[string, string | null]>
   ).filter((link): link is [string, string] => !!link[1]);
 
   const facts: Array<[string, string | null]> = [
-    ['Bilinen alanı', person.knownFor || null],
-    ['Doğum', person.birthday ? `${formatDate(person.birthday)}${age !== null && !person.deathday ? ` (${age} yaşında)` : ''}` : null],
-    ['Ölüm', person.deathday ? `${formatDate(person.deathday)}${age !== null ? ` (${age} yaşında)` : ''}` : null],
-    ['Doğum yeri', person.placeOfBirth],
-    ['Diğer adları', person.alsoKnownAs.slice(0, 4).join(', ') || null],
+    [tx('Bilinen alanı'), person.knownFor || null],
+    [tx('Doğum'), person.birthday ? `${formatDate(person.birthday)}${age !== null && !person.deathday ? tx(' ({0} yaşında)', age) : ''}` : null],
+    [tx('Ölüm'), person.deathday ? `${formatDate(person.deathday)}${age !== null ? tx(' ({0} yaşında)', age) : ''}` : null],
+    [tx('Doğum yeri'), person.placeOfBirth],
+    [tx('Diğer adları'), person.alsoKnownAs.slice(0, 4).join(', ') || null],
   ];
 
   return (
@@ -163,20 +164,20 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
               </Heading>
               <HStack gap={2} wrap="wrap">
                 {person.knownFor && <Token label={person.knownFor} color="purple" />}
-                <Token label={`${credits.length} yapım`} />
-                {counts.inApp > 0 && <Token label={`${counts.inApp} tanesi uygulamada`} color="green" />}
+                <Token label={tx('{0} yapım', credits.length)} />
+                {counts.inApp > 0 && <Token label={tx('{0} tanesi uygulamada', counts.inApp)} color="green" />}
               </HStack>
               <HStack>
                 <Button
-                  label={isFollowing ? 'Takip ediliyor' : 'Takip et'}
+                  label={isFollowing ? tx('Takip ediliyor') : tx('Takip et')}
                   variant={isFollowing ? 'primary' : 'secondary'}
                   icon={<Icon icon={isFollowing ? BellRinging : Bell} />}
                   onClick={() => {
                     const now = toggleFollowPerson(person, catalog);
                     showToast({
                       body: now
-                        ? `${person.name} takip ediliyor: yeni bir yapımı kaynaklara düşünce haber verilir.`
-                        : `${person.name} takipten çıkarıldı`,
+                        ? tx('{0} takip ediliyor: yeni bir yapımı kaynaklara düşünce haber verilir.', person.name)
+                        : tx('{0} takipten çıkarıldı', person.name),
                       uniqueID: 'person-follow',
                     });
                   }}
@@ -210,14 +211,14 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
             </VStack>
             {person.biography ? (
               <VStack gap={2}>
-                <Heading level={3}>Biyografi</Heading>
+                <Heading level={3} accessibilityLevel={2}>{tx('Biyografi')}</Heading>
                 <Text color="secondary" maxLines={isBioOpen ? undefined : 6} className={styles.biography}>
                   {person.biography}
                 </Text>
                 {person.biography.length > 500 && (
                   <HStack>
                     <Button
-                      label={isBioOpen ? 'Daha az göster' : 'Devamını oku'}
+                      label={isBioOpen ? tx('Daha az göster') : tx('Devamını oku')}
                       variant="ghost"
                       size="sm"
                       onClick={() => setIsBioOpen(o => !o)}
@@ -226,7 +227,7 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
                 )}
               </VStack>
             ) : (
-              <Text color="secondary">Bu kişi için biyografi yok.</Text>
+              <Text color="secondary">{tx('Bu kişi için biyografi yok.')}</Text>
             )}
           </VStack>
         </StackItem>
@@ -234,8 +235,8 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
 
       {knownFor.length > 0 && (
         <VStack gap={3}>
-          <Heading level={2}>Bilinen işleri</Heading>
-          <Rail gap={3} label="Bilinen işleri">
+          <Heading level={2}>{tx('Bilinen işleri')}</Heading>
+          <Rail gap={3} label={tx('Bilinen işleri')}>
             {knownFor.map(c => (
               <TmdbTitleCard
                 key={`${c.type}:${c.id}`}
@@ -252,8 +253,8 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
 
       {person.photos.length > 1 && (
         <VStack gap={3}>
-          <Heading level={2}>Fotoğraflar</Heading>
-          <Rail gap={3} label="Fotoğraflar">
+          <Heading level={2}>{tx('Fotoğraflar')}</Heading>
+          <Rail gap={3} label={tx('Fotoğraflar')}>
             {person.photos.map(p => (
               <div key={p} className={styles.photo}>
                 <img src={tmdbImage(p, 'w185') ?? ''} alt="" loading="lazy" />
@@ -264,7 +265,7 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
       )}
 
       <VStack gap={3}>
-        <Heading level={2}>Filmografi</Heading>
+        <Heading level={2}>{tx('Filmografi')}</Heading>
         <TabList
           value={tab}
           onChange={v => {
@@ -272,13 +273,13 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
             setShown(FILMOGRAPHY_PAGE);
           }}
           hasDivider>
-          <Tab value="all" label={`Tümü (${credits.length})`} />
-          {counts.movie > 0 && <Tab value="movie" label={`Filmler (${counts.movie})`} />}
-          {counts.tv > 0 && <Tab value="tv" label={`Diziler (${counts.tv})`} />}
-          {counts.crew > 0 && <Tab value="crew" label={`Ekip (${counts.crew})`} />}
+          <Tab value="all" label={tx('Tümü ({0})', credits.length)} />
+          {counts.movie > 0 && <Tab value="movie" label={tx('Filmler ({0})', counts.movie)} />}
+          {counts.tv > 0 && <Tab value="tv" label={tx('Diziler ({0})', counts.tv)} />}
+          {counts.crew > 0 && <Tab value="crew" label={tx('Ekip ({0})', counts.crew)} />}
         </TabList>
         {filtered.length === 0 && (
-          <EmptyState isCompact title="Kayıtlı yapım yok" description="TMDB'de bu kişi için yapım bilgisi bulunmuyor." />
+          <EmptyState isCompact title={tx('Kayıtlı yapım yok')} description={tx('TMDB\'de bu kişi için yapım bilgisi bulunmuyor.')} />
         )}
         <List hasDividers density="compact">
           {visible.map(c => (
@@ -296,8 +297,8 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
               description={creditLine(c)}
               endContent={
                 <HStack gap={2}>
-                  {c.match && <Token label="Uygulamada" size="sm" color="green" />}
-                  <Token label={c.type === 'tv' ? 'Dizi' : 'Film'} size="sm" />
+                  {c.match && <Token label={tx('Uygulamada')} size="sm" color="green" />}
+                  <Token label={c.type === 'tv' ? tx('Dizi') : tx('Film')} size="sm" />
                 </HStack>
               }
             />
@@ -306,7 +307,7 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
         {filtered.length > visible.length && (
           <HStack>
             <Button
-              label={`Daha fazla göster (${filtered.length - visible.length} yapım daha)`}
+              label={tx('Daha fazla göster ({0} yapım daha)', filtered.length - visible.length)}
               variant="secondary"
               onClick={() => setShown(n => n + FILMOGRAPHY_PAGE)}
             />
@@ -318,8 +319,8 @@ function PersonBody({person, catalog, onOpenTitle}: {person: TmdbPerson; catalog
 }
 
 function creditLine(c: PersonCredit): string {
-  const role = c.department === 'Acting' ? (c.role ? `${c.role} rolünde` : 'Oyuncu') : c.role || departmentName(c.department);
-  const episodes = c.type === 'tv' && c.episodeCount ? ` • ${c.episodeCount} bölüm` : '';
+  const role = c.department === 'Acting' ? (c.role ? tx('{0} rolünde', c.role) : tx('Oyuncu')) : c.role || departmentName(c.department);
+  const episodes = c.type === 'tv' && c.episodeCount ? tx(' • {0} bölüm', c.episodeCount) : '';
   return `${role}${episodes}`;
 }
 

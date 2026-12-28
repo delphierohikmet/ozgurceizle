@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {bufferProfile, clamp, cueAt, finiteOr, formatTime, parseWebVTT, spokenTime} from './playerUtils';
+import {bufferProfile, clamp, cueAt, finiteOr, formatTime, languageLabel, parseWebVTT, spokenTime} from './playerUtils';
 
 describe('süre biçimleri', () => {
   it('formatTime dakika ve saat olarak yazar', () => {
@@ -83,5 +83,18 @@ describe('altyazı', () => {
     expect(cueAt(cues, 66)).toBe('SRT virgülü');
     expect(cueAt(cues, 10)).toBe('');
     expect(cueAt([], 1)).toBe('');
+  });
+});
+
+describe('dil adları ve kaçışlar', () => {
+  it('büyük I ile başlayan İngilizce dil adı tanınır', () => {
+    expect(languageLabel('Italian')).toBe('İtalyanca');
+    expect(languageLabel('IT')).toBe('İtalyanca');
+    expect(languageLabel('English [Forced]')).toBe('İngilizce · Zorunlu');
+  });
+
+  it('altyazıdaki HTML kaçışları çözülür, bilinmeyen olduğu gibi kalır', () => {
+    const vtt = 'WEBVTT\n\n00:01.000 --> 00:02.000\n<i>Tom &amp; Jerry</i> &lt;3 &#39;&#x131;&#39; &foo;\n';
+    expect(parseWebVTT(vtt)[0]?.text).toBe("Tom & Jerry <3 'ı' &foo;");
   });
 });

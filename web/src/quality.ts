@@ -7,15 +7,16 @@ import {useSyncExternalStore} from 'react';
 
 import {readStorage, writeStorage} from './player/playerUtils';
 import {isTv} from './tv';
+import {tx} from './tx';
 
 const STORAGE_KEY = 'ozgurceizle.maxVideoHeight';
 
 /** 0 = no limit (the player picks by connection speed). */
 export const QUALITY_OPTIONS = [
-  {value: 0, label: 'Otomatik', description: 'Bağlantı hızına göre en iyisi, 1080p ve üstü dahil'},
-  {value: 1080, label: 'En fazla 1080p', description: 'Full HD'},
-  {value: 720, label: 'En fazla 720p', description: 'Telefonda önerilen; daha az takılır, daha az veri harcar'},
-  {value: 480, label: 'En fazla 480p', description: 'Zayıf bağlantı ya da mobil veri için'},
+  {value: 0, label: tx('Otomatik'), description: tx('Bağlantı hızına göre en iyisi, 1080p ve üstü dahil')},
+  {value: 1080, label: tx('En fazla 1080p'), description: 'Full HD'},
+  {value: 720, label: tx('En fazla 720p'), description: tx('Telefonda önerilen; daha az takılır, daha az veri harcar')},
+  {value: 480, label: tx('En fazla 480p'), description: tx('Zayıf bağlantı ya da mobil veri için')},
 ] as const;
 
 export const DEFAULT_MAX_HEIGHT = isTv ? 0 : 720;
@@ -53,5 +54,5 @@ export function useMaxVideoHeight(): number {
 }
 
 export function qualityLabel(height: number): string {
-  return height > 0 ? `${height}p` : 'Otomatik';
+  return height > 0 ? `${height}p` : tx('Otomatik');
 }

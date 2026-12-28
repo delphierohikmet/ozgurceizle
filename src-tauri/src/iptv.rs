@@ -117,7 +117,12 @@ fn split_extinf(rest: &str) -> (&str, &str) {
             _ => {}
         }
     }
-    (rest, "")
+    // An unclosed quote (`tvg-name="Grey's,Title`, `tvg-name=Grey's,Title`)
+    // hides every comma: the last one is the best guess.
+    match rest.rsplit_once(',') {
+        Some((head, title)) => (head, title.trim()),
+        None => (rest, ""),
+    }
 }
 
 fn first_address(list: &str) -> String {
@@ -334,10 +339,25 @@ pub struct IptvList {
     pub vod: Vec<IptvVodItem>,
 }
 
+/// The user typed this server's address, so its streams may be played even
+/// when it stands on the local network.
+fn allow_source_host(source: &IptvSource) {
+    match source {
+        IptvSource::M3u { url: Some(url), .. } => crate::proxy::allow_user_host(url),
+        IptvSource::M3u { .. } => {}
+        IptvSource::Xtream { server, .. } => {
+            if let Ok(base) = xtream_base(server) {
+                crate::proxy::allow_user_host(&base);
+            }
+        }
+    }
+}
+
 type ListCache = HashMap<String, (Instant, IptvList)>;
 static LISTS: Lazy<Mutex<ListCache>> = Lazy::new(|| Mutex::new(HashMap::new()));
 
 pub async fn load(source: IptvSource, force_refresh: bool) -> Result<IptvList, String> {
+    allow_source_host(&source);
     let key = source.cache_key();
     if !force_refresh {
         if let Some((at, list)) = LISTS.lock().await.get(&key) {
@@ -404,7 +424,7 @@ async fn fetch_limited(raw: &str, limit: usize) -> Result<Vec<u8>, String> {
         .timeout(FETCH_TIMEOUT)
         .send()
         .await
-        .map_err(|e| format!("indirilemedi: {e}"))?;
+        .map_err(|e| format!("indirilemedi: {}", net::error_text(e)))?;
     if !resp.status().is_success() {
         return Err(format!("indirilemedi: HTTP {}", resp.status()));
     }
@@ -418,7 +438,7 @@ async fn fetch_limited(raw: &str, limit: usize) -> Result<Vec<u8>, String> {
     while let Some(chunk) = resp
         .chunk()
         .await
-        .map_err(|e| format!("indirilemedi: {e}"))?
+        .map_err(|e| format!("indirilemedi: {}", net::error_text(e)))?
     {
         out.extend_from_slice(&chunk);
         if out.len() > limit {
@@ -576,20 +596,42 @@ async fn xtream_load(server: &str, username: &str, password: &str) -> Result<Ipt
     })
 }
 
-fn extract_year(raw: &str) -> Option<String> {
+/// A year in a date field: "2019-05-01", "01.05.2019", "2019".
+fn year_of_date(raw: &str) -> Option<String> {
+    year_candidates(raw).next().map(|(_, y)| y.to_string())
+}
+
+/// The year in a title. One in brackets wins ("Dune (2021) 4K"), then the last
+/// one, so a number in the name is not taken ("2012 (2009)", "1917 2019"). A
+/// title that is only a number, or starts with its only number ("2012",
+/// "1917 HD"), has no year. Resolutions (1920x1080) are not years.
+fn year_of_title(title: &str) -> Option<String> {
+    let title = title.trim();
+    let all: Vec<(usize, &str)> = year_candidates(title).collect();
+    let bracketed = all
+        .iter()
+        .find(|(at, _)| title[..*at].ends_with(['(', '[']));
+    bracketed
+        .or_else(|| all.last().filter(|(at, _)| *at > 0))
+        .map(|(_, y)| y.to_string())
+}
+
+/// Four-digit numbers from 1900 to next year that stand alone, with their place.
+fn year_candidates(raw: &str) -> impl Iterator<Item = (usize, &str)> {
+    let this_year = unix_to_utc(now_unix()).0;
     let bytes = raw.as_bytes();
-    if bytes.len() < 4 {
-        return None;
-    }
-    for i in 0..=bytes.len() - 4 {
-        let slice = &bytes[i..i + 4];
-        if slice.iter().all(|b| b.is_ascii_digit())
-            && (slice.starts_with(b"19") || slice.starts_with(b"20"))
-        {
-            return std::str::from_utf8(slice).ok().map(str::to_string);
+    let digit_at = move |i: usize| bytes.get(i).is_some_and(u8::is_ascii_digit);
+    (0..bytes.len()).filter_map(move |i| {
+        let stands_alone = (i == 0 || !digit_at(i - 1)) && !digit_at(i + 4);
+        if !stands_alone || !(i..i + 4).all(digit_at) {
+            return None;
         }
-    }
-    None
+        let is_resolution = matches!(bytes.get(i + 4), Some(b'x' | b'X' | b'p' | b'P'))
+            || (i > 0 && matches!(bytes[i - 1], b'x' | b'X'));
+        let text = &raw[i..i + 4];
+        let year: i64 = text.parse().ok()?;
+        (!is_resolution && (1900..=this_year + 1).contains(&year)).then_some((i, text))
+    })
 }
 
 fn clean_rating(v: &Value) -> Option<String> {
@@ -652,9 +694,9 @@ pub fn xtream_vod_items(
             urlencoding::encode(&stream_id),
             urlencoding::encode(&ext)
         );
-        let year = extract_year(&value_str(&v["year"]))
-            .or_else(|| extract_year(&value_str(&v["releaseDate"])))
-            .or_else(|| extract_year(&title));
+        let year = year_of_date(&value_str(&v["year"]))
+            .or_else(|| year_of_date(&value_str(&v["releaseDate"])))
+            .or_else(|| year_of_title(&title));
         let rating = clean_rating(&v["rating"]).or_else(|| clean_rating(&v["rating_5based"]));
         let plot = value_str(&v["plot"]);
         let group = group_of(&vod_names, v);
@@ -688,9 +730,9 @@ pub fn xtream_vod_items(
             "{base}/player_api.php?username={enc_user}&password={enc_pass}&action=get_series_info&series_id={}",
             urlencoding::encode(&series_id)
         );
-        let year = extract_year(&value_str(&s["releaseDate"]))
-            .or_else(|| extract_year(&value_str(&s["year"])))
-            .or_else(|| extract_year(&title));
+        let year = year_of_date(&value_str(&s["releaseDate"]))
+            .or_else(|| year_of_date(&value_str(&s["year"])))
+            .or_else(|| year_of_title(&title));
         let rating = clean_rating(&s["rating"]).or_else(|| clean_rating(&s["rating_5based"]));
         let plot = value_str(&s["plot"]);
         let group = group_of(&series_names, s);
@@ -783,6 +825,7 @@ pub fn is_iptv_provider(id: &str) -> bool {
 /// Films and series of a list: M3U entries come from the cached list, Xtream
 /// from `get_vod_streams` / `get_series` (cached for an hour).
 pub async fn vod(source: IptvSource, force_refresh: bool) -> Result<Vec<IptvVodItem>, String> {
+    allow_source_host(&source);
     match &source {
         IptvSource::M3u { .. } => Ok(load(source, force_refresh).await?.vod),
         IptvSource::Xtream {
@@ -890,7 +933,7 @@ pub fn m3u_vod_items(entries: Vec<M3uEntry>) -> Vec<IptvVodItem> {
                         title: name.clone(),
                         url: format!("iptv-series:{key}"),
                         poster: e.tvg_logo.clone(),
-                        year: extract_year(&name),
+                        year: year_of_title(&name),
                         media_type: MediaType::Series,
                         provider_id: "iptv".into(),
                         provider_name: "IPTV".into(),
@@ -913,7 +956,7 @@ pub fn m3u_vod_items(entries: Vec<M3uEntry>) -> Vec<IptvVodItem> {
             out.push(IptvVodItem {
                 group,
                 item: MediaItem {
-                    year: extract_year(&title),
+                    year: year_of_title(&title),
                     title,
                     url: e.url,
                     poster: e.tvg_logo,
@@ -1441,7 +1484,9 @@ fn element_text(body: &str, tag: &str) -> String {
 }
 
 pub fn normalize_name(s: &str) -> String {
+    // "IŞIK" lowercases to "işik"; dotted and dotless i count as the same letter.
     s.to_lowercase()
+        .replace('ı', "i")
         .replace(" hd", "")
         .replace(" fhd", "")
         .replace(" sd", "")
@@ -1732,6 +1777,7 @@ fn hash_hex(bytes: &[u8]) -> String {
 
 struct CachedGuide {
     loaded: Instant,
+    good_for: Duration,
     guide: Arc<Guide>,
 }
 
@@ -1750,6 +1796,32 @@ fn is_fresh(path: &Path) -> bool {
         .is_some_and(|age| age <= EPG_TTL)
 }
 
+/// How long a parsed guide is used from memory; an old copy is replaced sooner.
+const GUIDE_MEMORY: Duration = Duration::from_secs(6 * 3600);
+const OLD_GUIDE_MEMORY: Duration = Duration::from_secs(15 * 60);
+
+/// Fetches a guide and keeps it on disk once it parsed: a wrong file is not served again.
+async fn download_guide(
+    url: &str,
+    file: Option<PathBuf>,
+    from: i64,
+    to: i64,
+) -> Result<Guide, String> {
+    let bytes = fetch_limited(url, MAX_EPG_DOWNLOAD).await?;
+    tokio::task::spawn_blocking(move || -> Result<Guide, String> {
+        let guide = parse_epg_bytes(&bytes, from, to)?;
+        if let Some(path) = file.as_deref() {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(path, &bytes);
+        }
+        Ok(guide)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 async fn guide_for(
     url: &str,
     cache_dir: Option<PathBuf>,
@@ -1759,7 +1831,7 @@ async fn guide_for(
     if !force_refresh {
         if let Some(c) = guides.get(url) {
             // The kept window is 36 h ahead; parse again a few times a day.
-            if c.loaded.elapsed() < Duration::from_secs(6 * 3600) {
+            if c.loaded.elapsed() < c.good_for {
                 return Ok(Arc::clone(&c.guide));
             }
         }
@@ -1776,30 +1848,33 @@ async fn guide_for(
             .flatten(),
         None => None,
     };
-    let guide = match cached {
-        Some(guide) => guide,
-        None => {
-            let bytes = fetch_limited(url, MAX_EPG_DOWNLOAD).await?;
-            tokio::task::spawn_blocking(move || -> Result<Guide, String> {
-                let guide = parse_epg_bytes(&bytes, from, to)?;
-                // Kept only once it parsed: a wrong file is not served again from disk.
-                if let Some(path) = file.as_deref() {
-                    if let Some(dir) = path.parent() {
-                        let _ = std::fs::create_dir_all(dir);
+    let (guide, good_for) = match cached {
+        Some(guide) => (guide, GUIDE_MEMORY),
+        None => match download_guide(url, file.clone(), from, to).await {
+            Ok(guide) => (guide, GUIDE_MEMORY),
+            Err(e) => {
+                // The guide's server is down: yesterday's copy still covers part of today.
+                let old = match file.filter(|_| !force_refresh) {
+                    Some(path) => {
+                        tokio::task::spawn_blocking(move || parse_epg_file(&path, from, to).ok())
+                            .await
+                            .ok()
+                            .flatten()
                     }
-                    let _ = std::fs::write(path, &bytes);
-                }
-                Ok(guide)
-            })
-            .await
-            .map_err(|e| e.to_string())??
-        }
+                    None => None,
+                };
+                let has_upcoming =
+                    |g: &Guide| g.programmes.values().flatten().any(|p| p.stop > now);
+                (old.filter(has_upcoming).ok_or(e)?, OLD_GUIDE_MEMORY)
+            }
+        },
     };
     let guide = Arc::new(guide);
     guides.insert(
         url.to_string(),
         CachedGuide {
             loaded: Instant::now(),
+            good_for,
             guide: Arc::clone(&guide),
         },
     );
@@ -1862,6 +1937,39 @@ https://example.com/trt1b.m3u8
 #EXTINF:-1,Yerel dosya
 rtmp://example.com/live
 "#;
+
+    #[tokio::test]
+    async fn old_guide_is_used_when_the_server_is_down() {
+        let url = "http://127.0.0.1:9/rehber.xml";
+        let dir = std::env::temp_dir().join(format!("oz-epg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = cache_file(&dir, url);
+        std::fs::write(
+            &file,
+            r#"<tv><channel id="isik"><display-name>IŞIK TV</display-name></channel>
+<programme start="20200101000000 +0000" stop="20990101000000 +0000" channel="isik"><title>Haber</title></programme></tv>"#,
+        )
+        .unwrap();
+        let old = SystemTime::now() - EPG_TTL * 2;
+        std::fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        let ask = || {
+            vec![EpgQuery {
+                id: "k".into(),
+                tvg_id: String::new(),
+                names: vec!["Işık TV HD".into()],
+            }]
+        };
+        // Asking for a fresh one says why it failed.
+        assert!(epg(url, ask(), Some(dir.clone()), true).await.is_err());
+        let found = epg(url, ask(), Some(dir.clone()), false).await.unwrap();
+        assert_eq!(found["k"][0].title, "Haber");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn parses_m3u_attributes() {
@@ -2281,5 +2389,33 @@ rtmp://example.com/live
                 "VLC/3.0".into()
             )
         );
+    }
+
+    #[test]
+    fn year_is_not_taken_from_the_name_itself() {
+        let year = |t: &str| year_of_title(t);
+        assert_eq!(year("Dune (2021) 4K").as_deref(), Some("2021"));
+        assert_eq!(year("2012 (2009)").as_deref(), Some("2009"));
+        assert_eq!(year("1917 2019").as_deref(), Some("2019"));
+        assert_eq!(year("Parazit 2019 FHD").as_deref(), Some("2019"));
+        for none in [
+            "1917",
+            "2012 HD",
+            "Blade Runner 2049",
+            "Film 1920x1080",
+            "Bölüm 120194",
+        ] {
+            assert_eq!(year(none), None, "{none}");
+        }
+        assert_eq!(year_of_date("01.05.2019").as_deref(), Some("2019"));
+        assert_eq!(year_of_date("2019-05-01").as_deref(), Some("2019"));
+    }
+
+    #[test]
+    fn unclosed_quote_keeps_the_title() {
+        let list = parse_m3u(
+            "#EXTM3U\n#EXTINF:-1 tvg-name=Grey's,Grey's Anatomy\nhttp://a.example/1.m3u8\n",
+        );
+        assert_eq!(list.entries[0].title, "Grey's Anatomy");
     }
 }

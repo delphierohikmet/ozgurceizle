@@ -8,6 +8,8 @@ import type {EpisodeItem, MediaItem} from '../api';
 import {tmdbImage} from '../artwork';
 import {episodeKey, useHistoryEntry} from '../history';
 import {useTmdbSeason} from '../tmdbData';
+import {tx} from '../tx';
+import {moveRow, moveTab} from './panelKeys';
 import styles from './episodes.module.css';
 
 /**
@@ -69,29 +71,17 @@ export function EpisodesPanel({
   }, [onClose]);
 
   return (
-    <div className={styles.panel} role="dialog" aria-label="Bölümler">
+    <div className={styles.panel} role="dialog" aria-label={tx('Bölümler')}>
       <div className={styles.header}>
         <strong title={series.title}>{series.title}</strong>
-        <IconButton label="Bölümleri kapat" tooltip="Kapat (Esc)" variant="ghost" icon={<Icon icon={X} />} onClick={onClose} />
+        <IconButton label={tx('Bölümleri kapat')} tooltip={tx('Kapat (Esc)')} variant="ghost" icon={<Icon icon={X} />} onClick={onClose} />
       </div>
       {seasons.length > 1 && (
         <div
           className={styles.seasons}
           role="tablist"
-          aria-label="Sezon"
-          // Sezon sekmesindeyken ←/→ önceki / sonraki sezona geçer (WAI-ARIA sekme düzeni).
-          onKeyDown={event => {
-            // TV gezinmesi oku zaten işlediyse (defaultPrevented) karışma.
-            if (event.defaultPrevented || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
-            const index = seasons.indexOf(season);
-            const nextSeason = seasons[index + (event.key === 'ArrowRight' ? 1 : -1)];
-            if (nextSeason === undefined) return;
-            event.preventDefault();
-            event.stopPropagation();
-            setSeason(nextSeason);
-            const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-            tabs[seasons.indexOf(nextSeason)]?.focus();
-          }}>
+          aria-label={tx('Sezon')}
+          onKeyDown={moveTab}>
           {seasons.map(s => (
             <button
               key={s}
@@ -100,12 +90,12 @@ export function EpisodesPanel({
               className={styles.season}
               aria-selected={s === season}
               onClick={() => setSeason(s)}>
-              {s}. Sezon
+              {tx('{0}. Sezon', s)}
             </button>
           ))}
         </div>
       )}
-      <div ref={listRef} className={styles.list}>
+      <div ref={listRef} className={styles.list} onKeyDown={moveRow}>
         {rows.map(episode => {
           const info = metaByEpisode.get(episode.episode) ?? null;
           const image = tmdbImage(info?.stillPath, 'w300');
@@ -132,17 +122,17 @@ export function EpisodesPanel({
                 {image ? <img src={image} alt="" loading="lazy" decoding="async" /> : <Television aria-hidden="true" />}
                 {loadingUrl === episode.url && (
                   <span className={styles.busy}>
-                    <Spinner size="md" shade="onMedia" aria-label="Bölüm yükleniyor" />
+                    <Spinner size="md" shade="onMedia" aria-label={tx('Bölüm yükleniyor')} />
                   </span>
                 )}
                 {ratio > 0 && <span className={styles.progress} style={{width: `${Math.round(ratio * 100)}%`}} />}
               </span>
               <span className={styles.text}>
                 <span className={styles.name}>
-                  {episode.episode}. {name || 'Bölüm'}
-                  {progress?.finished && <CheckCircle weight="fill" aria-label="İzlendi" />}
+                  {episode.episode}. {name || tx('Bölüm')}
+                  {progress?.finished && <CheckCircle weight="fill" aria-label={tx('İzlendi')} />}
                 </span>
-                {isCurrent && <span className={styles.now}>Şu an oynuyor</span>}
+                {isCurrent && <span className={styles.now}>{tx('Şu an oynuyor')}</span>}
                 {info?.overview && <span className={styles.overview}>{info.overview}</span>}
               </span>
             </button>

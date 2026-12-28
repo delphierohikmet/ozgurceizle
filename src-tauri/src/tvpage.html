@@ -32,23 +32,23 @@
 
 <div id="idle" class="screen">
   <h1>Özgürce İzle TV</h1>
-  <p id="idleText">Hazır. Bilgisayarda ya da telefonda bir film aç ve “Televizyona gönder”e bas.</p>
+  <p id="idleText" data-t="ready">Hazır. Bilgisayarda ya da telefonda bir film aç ve “Televizyona gönder”e bas.</p>
 </div>
 
 <div id="loading" class="screen hidden">
   <div class="spinner"></div>
   <div class="title" id="loadingTitle"></div>
-  <p>Yükleniyor…</p>
+  <p data-t="loading">Yükleniyor…</p>
 </div>
 
 <div id="tap" class="screen hidden">
   <div class="title" id="tapTitle"></div>
-  <p>Televizyon, videonun kendiliğinden başlamasına izin vermedi.</p>
-  <button id="start">Oynat (kumandada OK)</button>
+  <p data-t="blocked">Televizyon, videonun kendiliğinden başlamasına izin vermedi.</p>
+  <button id="start" data-t="start">Oynat (kumandada OK)</button>
 </div>
 
 <div id="error" class="screen hidden">
-  <h1>Oynatılamadı</h1>
+  <h1 data-t="failed">Oynatılamadı</h1>
   <p id="errorText"></p>
 </div>
 
@@ -56,6 +56,32 @@
 
 <script>
 (function () {
+  // Dil uygulamadan gelir (tvpage.rs `lang` özniteliğini yazar). Eski TV tarayıcıları için ES5.
+  var TEXTS = document.documentElement.lang === 'en' ? {
+    ready: 'Ready. Open a film on the computer or phone and press “Send to TV”.',
+    loading: 'Loading…',
+    blocked: 'The TV did not let the video start by itself.',
+    start: 'Play (OK on the remote)',
+    failed: 'Could not play',
+    unreachable: 'Cannot reach the app. Is Özgürce İzle open on the computer?',
+    noHlsJs: 'hls.js could not be loaded',
+    cannotOpen: 'The TV could not open this stream.',
+    unsupported: 'This browser cannot play this kind of stream.',
+    interrupted: 'The stream was interrupted'
+  } : {
+    ready: document.getElementById('idleText').textContent,
+    unreachable: 'Uygulamaya ulaşılamıyor. Bilgisayarda Özgürce İzle açık mı?',
+    noHlsJs: 'hls.js yüklenemedi',
+    cannotOpen: 'Televizyon bu yayını açamadı.',
+    unsupported: 'Bu tarayıcı bu yayın türünü oynatamıyor.',
+    interrupted: 'Yayın kesildi'
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) {
+    var text = TEXTS[el.getAttribute('data-t')];
+    if (text) el.textContent = text;
+  });
+  function idleText(text) { document.getElementById('idleText').textContent = text; }
+
   var base = location.pathname.replace(/\/+$/, '');
   var video = document.getElementById('video');
   var id = null;
@@ -65,7 +91,7 @@
     try { localStorage.setItem('oz-tv-id', id); } catch (e) {}
   }
 
-  var lastSeq = -1, lastCommand = -1, currentUrl = null, current = null, hls = null, hlsLoading = null;
+  var lastSeq = -1, lastCommand = -1, loadedSeq = -1, recoveries = 0, troubleAt = 0, current = null, hls = null, hlsLoading = null;
   var errorText = null, barTimer = null;
 
   function show(which) {
@@ -93,8 +119,11 @@
     hlsLoading = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+      // The file must be exactly the published one; a changed copy is not run.
+      s.integrity = 'sha384-9v3HcdYrO3D+OPDTjZ40RXocgE4GtXVCd3/mCS62JsM93JXgI1afJVuwjFvsu6ni';
+      s.crossOrigin = 'anonymous';
       s.onload = resolve;
-      s.onerror = function () { reject(new Error('hls.js yüklenemedi')); };
+      s.onerror = function () { reject(new Error(TEXTS.noHlsJs)); };
       document.head.appendChild(s);
     });
     return hlsLoading;
@@ -124,7 +153,6 @@
     video.removeAttribute('src');
     video.load();
     current = null;
-    currentUrl = null;
     show('idle');
   }
 
@@ -132,7 +160,8 @@
     if (hls) { hls.destroy(); hls = null; }
     errorText = null;
     current = media;
-    currentUrl = media.url;
+    recoveries = 0;
+    troubleAt = 0;
     document.getElementById('loadingTitle').textContent = media.title;
     show('loading');
     var started = false;
@@ -144,7 +173,7 @@
       }
       tryPlay();
     };
-    video.onerror = function () { fail('Televizyon bu yayını açamadı.'); };
+    video.onerror = function () { fail(TEXTS.cannotOpen); };
     // hls.js first: several TV and desktop browsers claim native HLS
     // ("maybe") and then fail. Native playback only when hls.js cannot run.
     var native = video.canPlayType('application/vnd.apple.mpegurl');
@@ -153,11 +182,24 @@
       loadHlsJs().then(function () {
         if (!window.Hls || !window.Hls.isSupported()) {
           if (native) { video.src = media.url; return; }
-          return fail('Bu tarayıcı bu yayın türünü oynatamıyor.');
+          return fail(TEXTS.unsupported);
         }
         hls = new window.Hls({ maxBufferLength: 60 });
         hls.on(window.Hls.Events.ERROR, function (_, data) {
-          if (data && data.fatal) fail('Yayın kesildi (' + (data.details || data.type) + ').');
+          if (!data || !data.fatal) return;
+          // Uzun bir filmde ara ara yaşanan kısa kopmalar birikip oynatmayı bitirmesin.
+          if (Math.abs(video.currentTime - troubleAt) > 30) recoveries = 0;
+          troubleAt = video.currentTime;
+          // A short network drop or a decoding hiccup: try to go on a few times first.
+          if (recoveries < 4 && data.type === window.Hls.ErrorTypes.NETWORK_ERROR && video.readyState > 0) {
+            recoveries += 1;
+            setTimeout(function () { if (hls) hls.startLoad(); }, 1500 * recoveries);
+          } else if (recoveries < 4 && data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+            recoveries += 1;
+            hls.recoverMediaError();
+          } else {
+            fail(TEXTS.interrupted + ' (' + (data.details || data.type) + ').');
+          }
         });
         hls.loadSource(media.url);
         hls.attachMedia(video);
@@ -186,19 +228,18 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (s) {
         if (!s) {
-          document.getElementById('idleText').textContent = 'Uygulamaya ulaşılamıyor. Bilgisayarda Özgürce İzle açık mı?';
+          idleText(TEXTS.unreachable);
           return;
         }
+        idleText(TEXTS.ready);
         if (s.seq !== lastSeq) {
           lastSeq = s.seq;
-          if (s.media && s.media.url !== currentUrl) load(s.media);
+          if (s.media && s.mediaSeq !== loadedSeq) { loadedSeq = s.mediaSeq; load(s.media); }
           else if (!s.media && current) stop();
           apply(s.command);
         }
       })
-      .catch(function () {
-        document.getElementById('idleText').textContent = 'Uygulamaya ulaşılamıyor. Bilgisayarda Özgürce İzle açık mı?';
-      })
+      .catch(function () { idleText(TEXTS.unreachable); })
       .then(function () { setTimeout(poll, 1000); });
   }
 

@@ -14,6 +14,7 @@ import {clearDiscordPresence} from './discordPresence';
 import type {PlayerHandle} from './player/player.types';
 import {readStorage, writeStorage} from './player/playerUtils';
 import {isAndroid} from './tv';
+import {tx} from './tx';
 
 /** Saved choice: a shortcut ("Ctrl+Shift+H"), "" for off; missing = default (F9). */
 const STORAGE_KEY = 'ozgurceizle.panicShortcut';
@@ -135,11 +136,11 @@ export function shortcutFromEvent(e: KeyboardEvent): {shortcut: string | null; h
   else if (/^Digit[0-9]$/.test(code)) key = code.slice(5);
   else if (code === 'Space') key = 'Space';
   else if (code === 'Backquote') key = 'Backquote';
-  if (!key) return {shortcut: null, hint: 'Bu tuş kullanılamıyor; bir harf, rakam ya da F1–F12 seç.'};
+  if (!key) return {shortcut: null, hint: tx('Bu tuş kullanılamıyor; bir harf, rakam ya da F1–F12 seç.')};
   const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean) as string[];
   const isFunctionKey = key.startsWith('F') && key.length > 1;
   if (!isFunctionKey && !e.ctrlKey && !e.altKey) {
-    return {shortcut: null, hint: 'Harf ve rakamlar Ctrl ya da Alt ile birlikte olmalı (yazarken yanlışlıkla basılmasın).'};
+    return {shortcut: null, hint: tx('Harf ve rakamlar Ctrl ya da Alt ile birlikte olmalı (yazarken yanlışlıkla basılmasın).')};
   }
   return {shortcut: [...mods, key].join('+')};
 }

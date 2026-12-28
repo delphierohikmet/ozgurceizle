@@ -6,10 +6,13 @@
  * İlk profil ("main") eski anahtarları ekisiz kullanır: profiller gelmeden
  * önceki geçmiş ve listeler kaybolmadan ona ait olur.
  *
- * Bu dosya bilerek hiçbir uygulama modülünü içe aktarmaz: profil seçilmeden
+ * Bu dosya bilerek (bağımsız storage.ts ve tx.ts dışında) hiçbir uygulama modülünü içe aktarmaz: profil seçilmeden
  * önce mağazalar (history, lists…) yüklenmemeli (bkz. main.tsx).
  */
 import {useSyncExternalStore} from 'react';
+
+import {saveLocal} from './storage';
+import {tx} from './tx';
 
 const PROFILES_KEY = 'ozgurceizle.profiles.v1';
 /** Seçili profil yalnızca bu oturumda hatırlanır: her açılışta "Kim izliyor?" sorulur. */
@@ -29,8 +32,12 @@ const SCOPED_KEYS = new Set([
   'ozgurceizle.tastes.v1',
   'ozgurceizle.audioPref.v1',
   'ozgurceizle.recentSearches.v1',
+  // Rastgele seçimin süzgeçleri.
+  'ozgurceizle.randomFilters.v1',
   // Son oynatma hızı (film / dizi / canlı ayrı).
   'ozgurceizle.playbackRate.v1',
+  // Oynatıcıda seçilen altyazı dili / kapalı (dublaj ve altyazılı kaynak ayrı).
+  'ozgurceizle.subtitlePref.v1',
   // Altyazı görünümü, kalite sınırı ve dil / bildirim tercihleri de profil başına.
   'ozgurceizle:subtitle-style',
   'ozgurceizle.maxVideoHeight',
@@ -39,6 +46,8 @@ const SCOPED_KEYS = new Set([
   'ozgurceizle.liveHidden.v1',
   'ozgurceizle.liveRecent.v1',
   'ozgurceizle.liveReminders.v1',
+  // İzlenenlerin Trakt'a gönderilmesi: hesap cihazda ortak, izin profil başına.
+  'ozgurceizle.trakt.scrobble.v1',
 ]);
 
 export type AvatarStyle = 'adventurer' | 'bottts' | 'funEmoji' | 'lorelei' | 'thumbs' | 'bigSmile';
@@ -80,6 +89,7 @@ function read<T>(storage: Storage | undefined, key: string): T | null {
 function write(storage: Storage | undefined, key: string, value: unknown) {
   try {
     if (value === null) storage?.removeItem(key);
+    else if (storage && storage === local) saveLocal(key, JSON.stringify(value));
     else storage?.setItem(key, JSON.stringify(value));
   } catch {
     /* gizli mod / kota */
@@ -90,12 +100,13 @@ const local = typeof window !== 'undefined' ? window.localStorage : undefined;
 const session = typeof window !== 'undefined' ? window.sessionStorage : undefined;
 
 function defaults(): Profile[] {
-  return [{id: MAIN_PROFILE_ID, name: 'Ben', avatarStyle: 'adventurer', avatarSeed: 'ozgurce-1', createdAt: 0}];
+  return [{id: MAIN_PROFILE_ID, name: tx('Ben'), avatarStyle: 'adventurer', avatarSeed: 'ozgurce-1', createdAt: 0}];
 }
 
 let profiles: Profile[] = (() => {
   const saved = read<Profile[]>(local, PROFILES_KEY);
-  return Array.isArray(saved) && saved.some(p => p.id === MAIN_PROFILE_ID) ? saved : defaults();
+  const valid = Array.isArray(saved) ? saved.filter(p => typeof p?.id === 'string' && typeof p.name === 'string') : [];
+  return valid.some(p => p.id === MAIN_PROFILE_ID) ? valid : defaults();
 })();
 const PICKER_KEY = 'ozgurceizle.profilePicker';
 
@@ -188,7 +199,7 @@ export function createProfile(name: string, avatarStyle: AvatarStyle, avatarSeed
   if (profiles.length >= MAX_PROFILES) return null;
   const profile: Profile = {
     id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim().slice(0, 24) || 'Yeni profil',
+    name: name.trim().slice(0, 24) || tx('Yeni profil'),
     avatarStyle,
     avatarSeed,
     createdAt: Date.now(),

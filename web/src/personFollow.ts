@@ -11,6 +11,7 @@ import {readStorage, writeStorage} from './player/playerUtils';
 import {fetchPerson} from './tmdbData';
 import type {TmdbPerson} from './tmdbData';
 import {matchCatalog} from './TmdbCards';
+import {parseRecord} from './storage';
 
 export interface FollowedPerson {
   id: number;
@@ -30,8 +31,7 @@ type Store = Record<string, FollowedPerson>;
 let store: Store = readStorage<Store>(
   PEOPLE_KEY,
   raw => {
-    const value: unknown = JSON.parse(raw);
-    return value && typeof value === 'object' ? (value as Store) : undefined;
+    return parseRecord<FollowedPerson>(raw, 'object', p => typeof p.id === 'number' && Array.isArray(p.known));
   },
   {},
 );

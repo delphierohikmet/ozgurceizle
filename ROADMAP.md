@@ -396,7 +396,7 @@ kullanıcı getirir. iptv-org listesindeki ücretli marka filtresi aynen kalır.
 
 - [x] 🔴 **Birlikte izle.** Aynı içeriği iki cihazda eşzamanlı oynatma (oynat/durdur/sar
   senkronu, küçük sohbet). Yerel ağda `transfer.rs` altyapısı, uzaktan bir aktarma sunucusu gerekir.
-  *Yapıldı (yerel ağ):* `src-tauri/src/remote.rs` (`/party` oynat/duraklat/zaman eşitleme + sohbet) ve `DiscoveryDialogs.tsx` yerel ağ Birlikte İzle penceresi; uzaktan aktarma sunucusu yok.
+  *Yapıldı:* odalar birlikteizlee.com'da açılır (`together.rs`, `web/src/party/PartyIntro.tsx`). Kumanda sayfasındaki yerel ağ odası (`/party`) uygulamaya bağlı değildi, kaldırıldı.
   *Yapıldı (internet, sunucusuz, 03.12.2026):* `web/src/party/` — WebRTC DataChannel ile cihazdan
   cihaza, uçtan uca şifreli (DTLS). Sinyal sunucusu yok: bağlantı bilgisi sıkıştırılmış "davet" ve
   "yanıt" kodlarıyla (≈600 karakter) elle paylaşılır; STUN yalnızca adres öğrenmek için. Açılan

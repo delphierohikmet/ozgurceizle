@@ -3,12 +3,10 @@ import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from 
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {Divider} from '@astryxdesign/core/Divider';
 import {NavItem, Navigation} from './Navigation';
-import {Kbd} from '@astryxdesign/core/Kbd';
 import {BottomNav, BottomNavDivider, BottomNavItem} from './BottomNav';
 import {ProfileNavItem} from './ProfileSwitcher';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Stack';
 import {Heading, Text} from '@astryxdesign/core/Text';
-import {TextInput} from '@astryxdesign/core/TextInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Switch} from '@astryxdesign/core/Switch';
 import {IconButton} from '@astryxdesign/core/IconButton';
@@ -19,9 +17,6 @@ import {Button} from '@astryxdesign/core/Button';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import type {DropdownMenuOption} from '@astryxdesign/core/DropdownMenu';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
-import {List, ListItem} from '@astryxdesign/core/List';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {
   UsersThree,
@@ -54,8 +49,6 @@ import {
   Television,
   DotsThreeOutline,
   CaretDown,
-  CaretRight,
-  ClockCounterClockwise,
 } from '@phosphor-icons/react';
 
 import type {MediaItem} from './api';
@@ -72,15 +65,18 @@ import {useOzgurceizle} from './useOzgurceizle';
 import {hideSplash} from './splash';
 import {reloadSettings, useSettings} from './settings';
 import {useT} from './i18n';
+import {titleKey} from './titleKey';
 import {fold, ratingOf, yearOf} from './robot';
 import {GENRES, metaOf, useMetaVersion} from './meta';
+import cardStyles from './card.module.css';
 import {MediaGrid} from './MediaGrid';
+import {useStableCallback} from './useStableCallback';
 import {Discover, isAnime, isAnimeOnly, isArchiveItem, isDocumentaryOrArchive} from './Discover';
 import {AppContextMenu} from './ContextMenu';
 import {SeriesDialog} from './SeriesDialog';
 import {SourcePicker} from './SourcePicker';
 import {CastBar} from './CastDialog';
-import {resumePosition} from './history';
+import {historyEntries, resumePosition} from './history';
 import {ListNameDialog} from './ListMenu';
 import {providerDisplayName} from './sourceNames';
 // Oynatıcı ve canlı TV ilk açılışta gerekmez; kullanılınca yüklenir.
@@ -112,16 +108,17 @@ const RemoteControlDialog = lazy(() => import('./DiscoveryDialogs').then(m => ({
 const CsvImportDialog = lazy(() => import('./CsvImport').then(m => ({default: m.CsvImportDialog})));
 import {listenRemoteSearch, listenVoiceSearch} from './remoteControl';
 import {checkFollowedPeople} from './personFollow';
-import {notifyNewEpisodes, notifyNow} from './notify';
-import {takeDueReminders} from './liveExtras';
+import {notifyNewEpisodes} from './notify';
+import {useLiveReminders} from './useLiveReminders';
 import {useToast} from '@astryxdesign/core/Toast';
 import {ListDropDrawer} from './ListDropDrawer';
-import {clearRecentSearches, useRecentSearches} from './recentSearches';
+import {SearchDialog} from './SearchDialog';
 import {initTvPage} from './cast';
 import {qualityLabel, useMaxVideoHeight} from './quality';
 import {hasNativePlayer} from './nativePlayer';
 import {initPanicShortcut, usePanicShortcut} from './panic';
 import {FAVORITES_ID, WATCH_LATER_ID, addToList, createList, deleteList, isBuiltInList, listItems, removeFromList, renameList, useLists} from './lists';
+import {tx, uiLocale} from './tx';
 
 type BrowseSection = 'discover' | 'all' | 'movie' | 'series' | 'anime' | 'docs' | 'live' | 'iptv';
 /** A browse section, or one of the user's lists (`list:<id>`). */
@@ -130,51 +127,50 @@ type Section = BrowseSection | `list:${string}`;
 // Bu modül profil seçildikten sonra yüklenir: o profilin kişisel ayarlarını oku.
 reloadSettings();
 
-const SEARCH_DEBOUNCE_MS = 450;
 
 /** Search / grid filters. Dub info is only known once a title's sources are resolved, so the closest filter is "several sources" (usually dub + subtitles). */
 const YEAR_FILTERS = [
-  {value: 'all', label: 'Her yıl'},
-  {value: String(new Date().getFullYear() - 1), label: `${new Date().getFullYear() - 1} ve sonrası`},
-  {value: '2020', label: '2020 ve sonrası'},
-  {value: '2010', label: '2010 ve sonrası'},
-  {value: '2000', label: '2000 ve sonrası'},
-  {value: 'old', label: '2000 öncesi'},
+  {value: 'all', label: tx('Her yıl')},
+  {value: String(new Date().getFullYear() - 1), label: tx('{0} ve sonrası', new Date().getFullYear() - 1)},
+  {value: '2020', label: tx('2020 ve sonrası')},
+  {value: '2010', label: tx('2010 ve sonrası')},
+  {value: '2000', label: tx('2000 ve sonrası')},
+  {value: 'old', label: tx('2000 öncesi')},
 ];
 const RATING_FILTERS = [
-  {value: '0', label: 'Her puan'},
+  {value: '0', label: tx('Her puan')},
   {value: '6', label: 'IMDb 6+'},
   {value: '7', label: 'IMDb 7+'},
   {value: '8', label: 'IMDb 8+'},
 ];
 const SORT_OPTIONS = [
-  {value: 'default', label: 'Önerilen sıralama'},
-  {value: 'newest', label: 'Yeni çıkanlar'},
-  {value: 'rating', label: 'En yüksek puan'},
-  {value: 'oldest', label: 'En eskiler'},
-  {value: 'title', label: 'Ada göre'},
+  {value: 'default', label: tx('Önerilen sıralama')},
+  {value: 'newest', label: tx('Yeni çıkanlar')},
+  {value: 'rating', label: tx('En yüksek puan')},
+  {value: 'oldest', label: tx('En eskiler')},
+  {value: 'title', label: tx('Ada göre')},
 ];
 /** Süre sitelerin sayfalarından okunur; henüz okunmamış içerik süre filtresinde görünmez. */
 const DURATION_FILTERS = [
-  {value: 'all', label: 'Her süre'},
-  {value: 'short', label: '90 dk altı'},
-  {value: 'mid', label: '90–120 dk'},
-  {value: 'long', label: '2 saatten uzun'},
+  {value: 'all', label: tx('Her süre')},
+  {value: 'short', label: tx('90 dk altı')},
+  {value: 'mid', label: tx('90–120 dk')},
+  {value: 'long', label: tx('2 saatten uzun')},
 ];
 const LANGUAGE_FILTERS = [
-  {value: 'all', label: 'Tümü'},
-  {value: 'tr', label: 'Türkçe'},
-  {value: 'en', label: 'İngilizce'},
-  {value: 'ko', label: 'Korece'},
-  {value: 'ja', label: 'Japonca'},
-  {value: 'es', label: 'İspanyolca'},
-  {value: 'fr', label: 'Fransızca'},
+  {value: 'all', label: tx('Her dil')},
+  {value: 'tr', label: tx('Türkçe')},
+  {value: 'en', label: tx('İngilizce')},
+  {value: 'ko', label: tx('Korece')},
+  {value: 'ja', label: tx('Japonca')},
+  {value: 'es', label: tx('İspanyolca')},
+  {value: 'fr', label: tx('Fransızca')},
 ];
-const GENRE_OPTIONS = [{value: 'all', label: 'Her tür'}, ...GENRES.map(g => ({value: g, label: g}))];
+const GENRE_OPTIONS = [{value: 'all', label: tx('Her tür')}, ...GENRES.map(g => ({value: g, label: tx(g)}))];
 const ORIGIN_OPTIONS = [
-  {value: 'all', label: 'Yerli ve yabancı'},
-  {value: 'local', label: 'Yerli'},
-  {value: 'foreign', label: 'Yabancı'},
+  {value: 'all', label: tx('Yerli ve yabancı')},
+  {value: 'local', label: tx('Yerli')},
+  {value: 'foreign', label: tx('Yabancı')},
 ];
 /** Son seçilen sıralama cihazda hatırlanır. */
 const SORT_KEY = 'ozgurceizle.sortOrder';
@@ -187,16 +183,6 @@ function readSortOrder(): string {
   }
 }
 const TMDB_ARTWORK_CACHE_KEY = 'ozgurceizle:tmdb-artwork:v3';
-
-function normalizeArtworkKey(text: string): string {
-  return text
-    .toLocaleLowerCase('tr-TR')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ı/g, 'i')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
 
 function readOriginalLanguages(): Record<string, string> {
   try {
@@ -218,13 +204,11 @@ type Page =
   | {kind: 'title'; ref: TmdbRef; title: string}
   | {kind: 'person'; id: number};
 
-/** Dar ekranlarda içerik kenar boşluğu, telefonda gezinme düzeni değişir. */
-const NARROW_QUERY = '(max-width: 900px)';
+/** Telefonda gezinme düzeni ve içerik kenar boşluğu değişir. */
 const PHONE_QUERY = '(max-width: 45rem)';
 
 export function App() {
   const t = useT();
-  const isNarrow = useMediaQuery(NARROW_QUERY, false);
   const isPhone = useMediaQuery(PHONE_QUERY, false);
   // Sade mod (varsayılan): akış platformu kadar az düğme. Araçlar Gelişmiş modda.
   const {advancedMode: advanced} = useSettings();
@@ -322,7 +306,7 @@ export function App() {
       }
       if (originFilter !== 'all' && isLocal(item) !== (originFilter === 'local')) return false;
       if (languageFilter !== 'all') {
-        const key = `${item.mediaType}|${normalizeArtworkKey(item.originalTitle || item.title)}|${item.year ?? ''}`;
+        const key = `${item.mediaType}|${titleKey(item.originalTitle || item.title)}|${item.year ?? ''}`;
         const lang = originalLanguages[key] ?? (isLocal(item) ? 'tr' : null);
         if (lang !== languageFilter) return false;
       }
@@ -375,7 +359,7 @@ export function App() {
         // Profil değişip uygulama kapandıysa eski sonuç bildirilmesin.
         if (!isCurrent) return;
         for (const hit of found.slice(0, 3)) {
-          const body = `${hit.person}: “${hit.item.title}” artık kaynaklarda`;
+          const body = tx('{0}: “{1}” artık kaynaklarda', hit.person, hit.item.title);
           showToast({body, uniqueID: `person-${hit.item.url}`});
           void notifyNewEpisodes(body);
         }
@@ -387,20 +371,7 @@ export function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasCatalog]);
-  // Program hatırlatıcıları: başlamadan 5 dakika önce (uygulama açıkken).
-  useEffect(() => {
-    const check = () => {
-      for (const reminder of takeDueReminders()) {
-        const minutes = Math.max(0, Math.round((reminder.start - Date.now() / 1000) / 60));
-        const body = `${reminder.channelName}: “${reminder.title}” ${minutes > 0 ? `${minutes} dakika sonra başlıyor` : 'başlıyor'}`;
-        showToast({body, uniqueID: `reminder-${reminder.channelId}-${reminder.start}`});
-        void notifyNow(body);
-      }
-    };
-    check();
-    const timer = window.setInterval(check, 30_000);
-    return () => window.clearInterval(timer);
-  }, [showToast]);
+  useLiveReminders(zs.playLive);
   useEffect(() => initTvPage(), []);
   const maxHeight = useMaxVideoHeight();
   // The quality cap applies to Android's native player.
@@ -417,15 +388,6 @@ export function App() {
   const [isEditingList, setIsEditingList] = useState(false);
   useEffect(() => setIsEditingList(false), [section]);
   const activeListItems = useMemo(() => (activeList ? listItems(activeList, catalog) : []), [activeList, catalog]);
-
-  // Debounced search as the user types on the results page.
-  useEffect(() => {
-    // Popup açıkken yazarken ağ araması başlatma; popup Enter'da arar.
-    if (isSearchOpen) return;
-    if (query.trim() === activeQuery) return;
-    const t = window.setTimeout(() => void runSearch(query), SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(t);
-  }, [query, activeQuery, runSearch, isSearchOpen]);
 
   const byProvider = useCallback(
     (item: MediaItem) =>
@@ -460,7 +422,7 @@ export function App() {
 
   const providerOptions = useMemo(
     () => [
-      {value: 'all', label: `Tüm kaynaklar (${providers.length})`},
+      {value: 'all', label: tx('Tüm kaynaklar ({0})', providers.length)},
       ...providers.map(p => ({value: p.id, label: providerDisplayName(p, false)})),
     ],
     [providers],
@@ -520,26 +482,18 @@ export function App() {
     setQuery(text);
     void runSearch(text);
   };
-  // Arama popup'ı: yazarken katalogda anında eşleşme; Enter tüm sitelerde arar.
-  // Katalog başlıkları bir kez katlanır; her tuş vuruşunda yeniden hesaplanmaz.
-  const foldedCatalog = useMemo(
-    () => (isSearchOpen ? catalog.map(item => ({item, text: fold(`${item.title} ${item.originalTitle ?? ''}`)})) : []),
-    [catalog, isSearchOpen],
-  );
-  const quickResults = useMemo(() => {
-    const needle = fold(query.trim());
-    if (!needle) return [];
-    const out: MediaItem[] = [];
-    for (const entry of foldedCatalog) {
-      if (entry.text.includes(needle)) out.push(entry.item);
-      if (out.length >= 6) break;
-    }
-    return out;
-  }, [foldedCatalog, query]);
   const submitSearch = (text: string) => {
     if (!text.trim()) return;
     setIsSearchOpen(false);
     searchFor(text);
+  };
+  /** Yazıp vazgeçmek arama başlatmaz; kutuyu boşaltıp kapatmak sonuçları kapatır. */
+  const closeSearch = (draft: string) => {
+    setIsSearchOpen(false);
+    if (query && !draft.trim()) {
+      setQuery('');
+      clearSearch();
+    }
   };
   const quickPick = (item: MediaItem) => {
     setIsSearchOpen(false);
@@ -556,6 +510,10 @@ export function App() {
     setSection('all');
     setGenreFilter(genre);
   };
+  /** Karttaki adresten içerik (sağ tık menüsü): katalog, arama, açık liste ya da geçmiş. */
+  const findItem = (url: string) =>
+    [catalog, results, activeListItems].flatMap(list => list.find(item => item.url === url) ?? [])[0] ??
+    historyEntries().find(entry => entry.item.url === url)?.item;
   const people = usePeopleSearch(activeQuery);
 
   const showDiscover = section === 'discover' && !isSearchView;
@@ -570,9 +528,9 @@ export function App() {
     movie: t('nav.movies'),
     series: t('nav.series'),
     anime: 'Anime',
-    docs: 'Belgesel & NASA',
+    docs: tx('Belgesel & NASA'),
     live: t('nav.live'),
-    iptv: 'IPTV Arşivi',
+    iptv: tx('IPTV Arşivi'),
   };
   const heading = isSearchView
     ? `“${activeQuery}” ${t('search.resultsSuffix')}`
@@ -583,8 +541,12 @@ export function App() {
   const busy = isLoading || isSearching;
   const refresh = () => (isSearchView ? void runSearch(activeQuery) : void loadPopular(true));
 
+  // Ana sayfa ve ızgara `memo` ile sarılı: pencere açmak ya da aramaya yazmak onları yeniden çizmesin.
+  const stableRefresh = useStableCallback(refresh);
+  const stablePlay = useStableCallback(playOrOpen);
+  const showAll = useStableCallback((target: Section) => goTo(target));
+
   const isSearchVisible = isSearchOpen || query.length > 0;
-  const recentSearches = useRecentSearches();
   const listMenuItems: DropdownMenuOption[] = [
     ...lists.map(list => ({
       id: list.id,
@@ -604,10 +566,10 @@ export function App() {
     {id: 'stats', label: t('action.stats'), icon: <Icon icon={ChartBar} />, onClick: () => setIsStatsOpen(true)},
     {id: 'transfer', label: t('action.transfer'), icon: <Icon icon={ArrowsLeftRight} />, onClick: () => setIsTransferOpen(true)},
     {id: 'import', label: t('action.import'), icon: <Icon icon={UploadSimple} />, onClick: () => setIsImportOpen(true)},
-    {id: 'downloads', label: 'İndirilenler', icon: <Icon icon={DownloadSimple} />, onClick: () => setIsDownloadsOpen(true)},
+    {id: 'downloads', label: tx('İndirilenler'), icon: <Icon icon={DownloadSimple} />, onClick: () => setIsDownloadsOpen(true)},
     {
       id: 'remote',
-      label: 'Telefon Kumandası',
+      label: tx('Telefon Kumandası'),
       icon: <Icon icon={DeviceMobile} />,
       onClick: () => setIsRemoteOpen(true),
     },
@@ -633,12 +595,12 @@ export function App() {
         language: s.language,
         default: i === subtitles.findIndex(x => /^tr|türk/i.test(`${x.language} ${x.label}`)),
       }));
-      const variant = {label: 'İndirilen dosya', streamUrl: videoUrl, referer: '', quality: item.quality ?? '', isHls: false, subtitles: subs};
+      const variant = {label: tx('İndirilen dosya'), streamUrl: videoUrl, referer: '', quality: item.quality ?? '', isHls: false, subtitles: subs};
       setIsDownloadsOpen(false);
       setIsSettingsOpen(false);
       setPlayer({title: item.title, mediaUrl: videoUrl, stream: {...variant, sources: [variant]}, item: null, series: null, episode: null, startIndex: 0});
     } catch (err) {
-      showToast({body: `Oynatılamadı: ${errorText(err)}`, type: 'error', uniqueID: 'offline-play'});
+      showToast({body: tx('Oynatılamadı: {0}', errorText(err)), type: 'error', uniqueID: 'offline-play'});
     }
   };
 
@@ -737,9 +699,9 @@ export function App() {
   );
 
   return (
-    <AppShell contentPadding={isNarrow ? 3 : 6}
+    <AppShell contentPadding={isPhone ? 3 : 6}
       topNav={!player && (
-        <Navigation label={isPhone ? t('nav.tools') : t('nav.menu')} onHome={() => goTo('discover')}
+        <Navigation label={t('nav.tools')} onHome={() => goTo('discover')}
           actions={<>
             {isPhone ? more : searchAction}
             <NavItem iconOnly label={t('action.settings')} icon={GearSix} onClick={openSettings} />
@@ -747,22 +709,23 @@ export function App() {
           </>}>
         </Navigation>
       )}>
-      <VStack gap={6}>
+      {/* Ana sayfa kenarlarını kendisi ayarlar; öteki sayfalar üst menüdeki logoyla hizalanır. */}
+      <VStack gap={6} className={showDiscover ? undefined : cardStyles.page}>
         <CastBar />
-        {error && <Banner status="error" title="İçerikler yüklenemedi" description={error} collapsible={false} />}
+        {error && <Banner status="error" title={tx('İçerikler yüklenemedi')} description={error} collapsible={false} />}
         {zs.offlineSince !== null && (
           <Banner
             status="warning"
-            title="İnternet bağlantısı yok"
-            description={`${new Date(zs.offlineSince).toLocaleDateString('tr-TR')} tarihinde kaydedilen liste gösteriliyor. Bağlantı gelince kendiliğinden yenilenir.`}
+            title={tx('İnternet bağlantısı yok')}
+            description={tx('{0} tarihinde kaydedilen liste gösteriliyor. Bağlantı gelince kendiliğinden yenilenir.', new Date(zs.offlineSince).toLocaleDateString(uiLocale()))}
             collapsible={false}
           />
         )}
         {noTitleMatch && (
           <Banner
             status="info"
-            title={`“${activeQuery}” için tam eşleşme bulunamadı`}
-            description="Aşağıdakiler sitelerin açıklamalarına göre benzer bulduğu sonuçlar; aradığın içerik olmayabilir."
+            title={tx('“{0}” için tam eşleşme bulunamadı', activeQuery)}
+            description={tx('Aşağıdakiler sitelerin açıklamalarına göre benzer bulduğu sonuçlar; aradığın içerik olmayabilir.')}
             collapsible={false}
           />
         )}
@@ -784,15 +747,15 @@ export function App() {
               )}
               {showList && !isBuiltInList(activeList.id) && (
                 <DropdownMenu
-                  button={{label: 'Liste', variant: 'ghost'}}
+                  button={{label: tx('Liste'), variant: 'ghost'}}
                   alignment="end"
                   items={[
                     {
-                      label: 'Yeniden adlandır',
+                      label: tx('Yeniden adlandır'),
                       onClick: () => setNaming({mode: 'rename', id: activeList.id, name: activeList.name}),
                     },
                     {
-                      label: 'Listeyi sil',
+                      label: tx('Listeyi sil'),
                       variant: 'destructive',
                       onClick: () => {
                         deleteList(activeList.id);
@@ -813,7 +776,7 @@ export function App() {
               )}
               {advanced && !isOwnPage && (!compactFilters || filtersOpen || showList) && (
                 <Selector
-                  label="Kaynak"
+                  label={tx('Kaynak')}
                   isLabelHidden
                   width={isPhone ? '100%' : 220}
                   options={providerOptions}
@@ -826,7 +789,7 @@ export function App() {
               <HStack gap={3} vAlign="center" wrap="wrap">
                 {advanced && (
                   <Selector
-                    label="Yıl"
+                    label={tx('Yıl')}
                     isLabelHidden
                     width={filterWidth(190)}
                     options={YEAR_FILTERS}
@@ -835,7 +798,7 @@ export function App() {
                   />
                 )}
                 <Selector
-                  label="Tür"
+                  label={tx('Tür')}
                   isLabelHidden
                   width={filterWidth(170)}
                   options={GENRE_OPTIONS}
@@ -844,7 +807,7 @@ export function App() {
                 />
                 {advanced && (
                   <Selector
-                    label="Yapım"
+                    label={tx('Yapım')}
                     isLabelHidden
                     width={filterWidth(150)}
                     options={ORIGIN_OPTIONS}
@@ -854,7 +817,7 @@ export function App() {
                 )}
                 {advanced && (
                   <Selector
-                    label="Orijinal dil"
+                    label={tx('Orijinal dil')}
                     isLabelHidden
                     width={filterWidth(150)}
                     options={LANGUAGE_FILTERS}
@@ -864,7 +827,7 @@ export function App() {
                 )}
                 {advanced && (
                   <Selector
-                    label="Süre"
+                    label={tx('Süre')}
                     isLabelHidden
                     width={filterWidth(160)}
                     options={DURATION_FILTERS}
@@ -874,7 +837,7 @@ export function App() {
                 )}
                 {advanced && (
                   <Selector
-                    label="IMDb puanı"
+                    label={tx('IMDb puanı')}
                     isLabelHidden
                     width={filterWidth(150)}
                     options={RATING_FILTERS}
@@ -883,7 +846,7 @@ export function App() {
                   />
                 )}
                 <Selector
-                  label="Sıralama"
+                  label={tx('Sıralama')}
                   isLabelHidden
                   width={filterWidth(180)}
                   options={SORT_OPTIONS}
@@ -892,7 +855,7 @@ export function App() {
                 />
                 {advanced && (
                   <Switch
-                    label="Dublaj ve altyazı seçenekli"
+                    label={tx('Dublaj ve altyazı seçenekli')}
                     value={multiOnly}
                     onChange={setMultiOnly}
                   />
@@ -930,8 +893,9 @@ export function App() {
         ) : showList && activeListItems.length === 0 ? (
           <EmptyState
             icon={<Icon icon={BookmarkSimple} size="lg" />}
-            title="Bu liste boş"
-            description="Bir filmin kaynak seçme penceresinde ya da dizi sayfasında “Listeye ekle” düğmesiyle ekleyebilirsin."
+            headingLevel={2}
+            title={tx('Bu liste boş')}
+            description={tx('Bir filmin kaynak seçme penceresinde ya da dizi sayfasında “Listeye ekle” düğmesiyle ekleyebilirsin.')}
           />
         ) : showList ? (
           <MediaGrid
@@ -942,7 +906,7 @@ export function App() {
             onOpen={openDetail}
             onRetry={refresh}
             onRemove={isEditingList ? item => removeFromList(activeList.id, item) : undefined}
-            removeLabel="Listeden çıkar"
+            removeLabel={tx('Listeden çıkar')}
           />
         ) : showDiscover ? (
           <>
@@ -954,17 +918,17 @@ export function App() {
             isLoading={isLoading}
             busyUrl={busyUrl}
             onOpen={openDetail}
-            onPlay={playOrOpen}
-            onRetry={refresh}
-            onShowAll={target => goTo(target)}
+            onPlay={stablePlay}
+            onRetry={stableRefresh}
+            onShowAll={showAll}
           />
           </>
         ) : (
           <>
             {isSearchView && people.length > 0 && (
               <VStack gap={3}>
-                <Heading level={3}>Kişiler</Heading>
-                <Rail gap={3} label="Kişiler">
+                <Heading level={3}>{tx('Kişiler')}</Heading>
+                <Rail gap={3} label={tx('Kişiler')}>
                   {people.map(person => (
                     <PersonCard
                       key={person.id}
@@ -979,97 +943,27 @@ export function App() {
               </VStack>
             )}
             <MediaGrid
+              key={`${section}|${activeQuery}`}
               items={gridItems}
               isLoading={isSearchView ? isSearching : isLoading}
               busyUrl={busyUrl}
               query={activeQuery}
               onOpen={openDetail}
-              onRetry={refresh}
+              onRetry={stableRefresh}
             />
           </>
         )}
       </VStack>
 
-      {/* Arama popup'ı: yazarken katalogda anında eşleşme, Enter'da tüm sitelerde arama. */}
+      {/* Arama penceresi: yazarken katalogda anında eşleşme, Enter'da tüm sitelerde arama. */}
       {isSearchOpen && (
-        <Dialog isOpen aria-label={t('search.label')} onOpenChange={open => !open && setIsSearchOpen(false)} width={640} maxHeight="80dvh">
-          <Layout
-            content={
-              <LayoutContent padding={4}>
-                <VStack gap={4}>
-                  <TextInput
-                    label={t('search.label')}
-                    isLabelHidden
-                    type="search"
-                    size="lg"
-                    placeholder={t('search.placeholder')}
-                    value={query}
-                    onChange={setQuery}
-                    onEnter={() => submitSearch(query)}
-                    startIcon="search"
-                    hasClear
-                    hasAutoFocus
-                    width="100%"
-                  />
-                  {query.trim() ? (
-                    <List hasDividers>
-                      <ListItem
-                        label={`“${query.trim()}” için tüm sitelerde ara`}
-                        startContent={<Icon icon={MagnifyingGlass} />}
-                        endContent={<Kbd keys="Enter" />}
-                        onClick={() => submitSearch(query)}
-                      />
-                      {quickResults.map(item => (
-                        <ListItem
-                          key={item.url}
-                          label={item.title}
-                          description={[item.year, item.mediaType === 'series' ? 'Dizi' : 'Film'].filter(Boolean).join(' · ')}
-                          startContent={<Icon icon={item.mediaType === 'series' ? Television : FilmSlate} />}
-                          endContent={<Icon icon={CaretRight} color="secondary" />}
-                          onClick={() => quickPick(item)}
-                        />
-                      ))}
-                    </List>
-                  ) : recentSearches.length > 0 ? (
-                    <VStack gap={2}>
-                      <HStack gap={2} vAlign="center" justify="between">
-                        <Text type="supporting" color="secondary" weight="bold">
-                          {t('search.recent').replace(/:$/, '')}
-                        </Text>
-                        <Button label={t('search.clear')} variant="ghost" size="sm" onClick={clearRecentSearches} />
-                      </HStack>
-                      <List density="compact">
-                        {recentSearches.map(q => (
-                          <ListItem
-                            key={q}
-                            label={q}
-                            aria-label={`${t('search.label')}: ${q}`}
-                            startContent={<Icon icon={ClockCounterClockwise} color="secondary" />}
-                            onClick={() => submitSearch(q)}
-                          />
-                        ))}
-                      </List>
-                    </VStack>
-                  ) : (
-                    <Text type="supporting" color="secondary">
-                      Film ya da dizi adını yaz: katalogdaki eşleşmeler anında çıkar, Enter ile tüm sitelerde aranır.
-                    </Text>
-                  )}
-                  <HStack gap={3} vAlign="center">
-                    <HStack gap={1} vAlign="center">
-                      <Kbd keys="Enter" />
-                      <Text type="supporting" color="secondary">tüm sitelerde ara</Text>
-                    </HStack>
-                    <HStack gap={1} vAlign="center">
-                      <Kbd keys="Escape" />
-                      <Text type="supporting" color="secondary">kapat</Text>
-                    </HStack>
-                  </HStack>
-                </VStack>
-              </LayoutContent>
-            }
-          />
-        </Dialog>
+        <SearchDialog
+          catalog={catalog}
+          initialQuery={query}
+          onSubmit={submitSearch}
+          onPick={quickPick}
+          onClose={closeSearch}
+        />
       )}
 
       <Suspense fallback={null}>
@@ -1138,7 +1032,13 @@ export function App() {
         />
       )}
       {isShortcutsOpen && <ShortcutsDialog onClose={() => setIsShortcutsOpen(false)} />}
-        <AppContextMenu onSearch={player ? undefined : openSearch} onSettings={openSettings} />
+        <AppContextMenu
+          onSearch={player ? undefined : openSearch}
+          onSettings={openSettings}
+          findItem={findItem}
+          onOpen={openDetail}
+          onPlay={playOrOpen}
+        />
         {isSettingsOpen && (
           <SettingsDialog
             providers={zs.providers}
@@ -1170,9 +1070,9 @@ export function App() {
 
       {naming && (
         <ListNameDialog
-          title={naming.mode === 'new' ? 'Yeni liste' : 'Listeyi yeniden adlandır'}
+          title={naming.mode === 'new' ? tx('Yeni liste') : tx('Listeyi yeniden adlandır')}
           initialName={naming.mode === 'rename' ? naming.name : ''}
-          confirmLabel={naming.mode === 'new' ? 'Oluştur' : 'Kaydet'}
+          confirmLabel={naming.mode === 'new' ? tx('Oluştur') : tx('Kaydet')}
           onConfirm={name => {
             if (naming.mode === 'rename') {
               renameList(naming.id, name);
@@ -1232,7 +1132,7 @@ export function App() {
           onLiveSelect={player.isLive ? channel => zs.playLive(channel, player.liveList ?? [channel]) : undefined}
           loadingEpisodeUrl={loadingEpisodeUrl}
           onEpisodeSelect={ep => player.series && void playEpisode(player.series, ep, true)}
-          onClose={() => setPlayer(null)}
+          onClose={zs.closePlayer}
         />
         </Suspense>
       )}

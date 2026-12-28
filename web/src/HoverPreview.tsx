@@ -7,12 +7,14 @@ import {Check, CaretDown, Play, Plus, SpeakerHigh, SpeakerSlash, ThumbsUp} from 
 
 import type {MediaItem} from './api';
 import {useArtwork, useIsDarkLogo} from './artwork';
+import {focusCard} from './cardFocus';
 import {WATCH_LATER_ID, toggleInList, useListIdsFor} from './lists';
 import {setTaste, useTaste} from './tastes';
 import {useMetaGenres} from './meta';
 import {useTmdbDetails} from './tmdbData';
 import {useTrailer} from './useTrailer';
 import {isTv} from './tv';
+import {tx} from './tx';
 import styles from './preview.module.css';
 
 /**
@@ -49,7 +51,7 @@ export function useHoverPreview(): HoverApi | null {
 const canHover = () => !isTv && typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 export function HoverPreviewProvider({children, onPlay, onOpen}: PreviewActions & {children: ReactNode}) {
-  const [open, setOpen] = useState<{item: MediaItem; rect: DOMRect} | null>(null);
+  const [open, setOpen] = useState<{item: MediaItem; rect: DOMRect; element: HTMLElement} | null>(null);
   const timer = useRef<number | null>(null);
 
   const clear = () => {
@@ -66,7 +68,7 @@ export function HoverPreviewProvider({children, onPlay, onOpen}: PreviewActions 
               timer.current = window.setTimeout(() => {
                 timer.current = null;
                 // Kart bu arada tıklanıp sayfa değiştiyse (kart söküldüyse) önizleme açılmaz.
-                if (element.isConnected) setOpen({item, rect: element.getBoundingClientRect()});
+                if (element.isConnected) setOpen({item, rect: element.getBoundingClientRect(), element});
               }, OPEN_DELAY_MS);
             },
             leave: clear,
@@ -103,17 +105,31 @@ export function HoverPreviewProvider({children, onPlay, onOpen}: PreviewActions 
     };
   }, [open]);
 
-  useEffect(() => clear, []);
+  // Sağ tık menüsü açılırken bekleyen önizleme menünün üstüne çıkmasın.
+  useEffect(() => {
+    document.addEventListener('contextmenu', clear, true);
+    return () => {
+      document.removeEventListener('contextmenu', clear, true);
+      clear();
+    };
+  }, []);
 
   return (
     <HoverContext.Provider value={api}>
       {children}
-      {open && <PreviewCard key={open.item.url} item={open.item} rect={open.rect} onClose={close} onPlay={onPlay} onOpen={onOpen} />}
+      {open && <PreviewCard key={open.item.url} item={open.item} rect={open.rect} card={open.element} onClose={close} onPlay={onPlay} onOpen={onOpen} />}
     </HoverContext.Provider>
   );
 }
 
-function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {item: MediaItem; rect: DOMRect; onClose: () => void}) {
+function PreviewCard({
+  item,
+  rect,
+  card,
+  onClose,
+  onPlay,
+  onOpen,
+}: PreviewActions & {item: MediaItem; rect: DOMRect; card: HTMLElement; onClose: () => void}) {
   const art = useArtwork(item, true, 'card');
   const listIds = useListIdsFor(item);
   const inList = listIds.has(WATCH_LATER_ID);
@@ -158,6 +174,8 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
   }, [top, genres, details.status]);
 
   const run = (action: () => void) => () => {
+    // Önizleme söküleceği için odak kartta kalsın; açılan pencere kapanınca oraya döner.
+    focusCard(card);
     onClose();
     action();
   };
@@ -165,7 +183,7 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
   const meta = [
     item.rating ? `IMDb ${item.rating}` : null,
     item.year,
-    item.mediaType === 'series' ? 'Dizi' : 'Film',
+    item.mediaType === 'series' ? tx('Dizi') : tx('Film'),
   ].filter(Boolean);
 
   return (
@@ -173,11 +191,13 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
       ref={box}
       className={styles.preview}
       data-origin={origin}
+      data-card-menu=""
+      data-media-url={item.url}
       style={{left, top: top - lift, width}}
       onMouseLeave={onClose}
       role="dialog"
       aria-label={item.title}>
-      <button type="button" className={styles.media} onClick={run(() => onOpen(item))} aria-label={`${item.title}: daha fazla bilgi`}>
+      <button type="button" className={styles.media} onClick={run(() => onOpen(item))} aria-label={tx('{0}: daha fazla bilgi', item.title)}>
         {trailer && showTrailer ? (
           <iframe
             className={styles.trailer}
@@ -215,17 +235,24 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
           </>
         )}
       </button>
-      <VStack gap={3} padding={4}>
+      {/* Fare kartın alt yarısındaysa önizleme açılınca buraya denk gelir: boş yere tıklamak da içeriği açar. */}
+      <VStack
+        gap={3}
+        padding={4}
+        className={styles.info}
+        onClick={event => {
+          if (!(event.target as Element).closest('button')) run(() => onOpen(item))();
+        }}>
         <HStack gap={2} vAlign="center" className={styles.actions}>
-          <IconButton label="Oynat" variant="primary" icon={<Play weight="fill" />} onClick={run(() => onPlay(item))} />
+          <IconButton label={tx('Oynat')} variant="primary" icon={<Play weight="fill" />} onClick={run(() => onPlay(item))} />
           <IconButton
-            label={inList ? 'Listemden çıkar' : 'Listeme ekle'}
+            label={inList ? tx('Listemden çıkar') : tx('Listeme ekle')}
             variant="secondary"
             icon={inList ? <Check /> : <Plus />}
             onClick={() => toggleInList(WATCH_LATER_ID, item)}
           />
           <IconButton
-            label={taste === 'like' ? 'Beğenmekten vazgeç' : 'Beğendim'}
+            label={taste === 'like' ? tx('Beğenmekten vazgeç') : tx('Beğendim')}
             variant="secondary"
             icon={<ThumbsUp weight={taste === 'like' ? 'fill' : 'regular'} />}
             onClick={() => setTaste(item, taste === 'like' ? null : 'like')}
@@ -233,13 +260,13 @@ function PreviewCard({item, rect, onClose, onPlay, onOpen}: PreviewActions & {it
           <StackItem size="fill" />
           {trailer && showTrailer && (
             <IconButton
-              label={preview.muted ? 'Fragman sesini aç' : 'Fragman sesini kapat'}
+              label={preview.muted ? tx('Fragman sesini aç') : tx('Fragman sesini kapat')}
               variant="secondary"
               icon={preview.muted ? <SpeakerSlash /> : <SpeakerHigh />}
               onClick={() => preview.sound(preview.muted)}
             />
           )}
-          <IconButton label="Daha fazla bilgi" variant="secondary" icon={<CaretDown />} onClick={run(() => onOpen(item))} />
+          <IconButton label={tx('Daha fazla bilgi')} variant="secondary" icon={<CaretDown />} onClick={run(() => onOpen(item))} />
         </HStack>
         <HStack gap={2} vAlign="center" wrap="wrap">
           {meta.map((part, i) => (

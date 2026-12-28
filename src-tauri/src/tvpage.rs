@@ -22,6 +22,8 @@ use tokio::sync::Mutex;
 const PAGE: &str = include_str!("tvpage.html");
 /// A TV that has not asked for a while counts as gone.
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(8);
+/// Forgotten altogether after this long.
+const CLIENT_FORGET: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,16 +54,21 @@ pub struct TvClient {
 #[derive(Default)]
 struct TvState {
     code: Option<String>,
+    /// Uygulama İngilizceyse sayfa da İngilizce.
+    is_english: bool,
     seq: u64,
     media: Option<TvMedia>,
+    /// `seq` at which `media` was sent: the same video sent again must start again.
+    media_seq: u64,
     command: Option<(u64, String, f64)>,
     clients: HashMap<String, TvClient>,
 }
 
 static STATE: Lazy<Mutex<TvState>> = Lazy::new(|| Mutex::new(TvState::default()));
 
-pub async fn set_code(code: Option<&str>) {
+pub async fn set_code(code: Option<&str>, is_english: bool) {
     let mut s = STATE.lock().await;
+    s.is_english = is_english;
     s.code = code.map(str::to_string);
     if s.code.is_none() {
         s.clients.clear();
@@ -73,7 +80,7 @@ async fn code_ok(code: &str) -> bool {
     STATE.lock().await.code.as_deref() == Some(code)
 }
 
-fn device_name(user_agent: &str) -> String {
+fn device_name(user_agent: &str, is_english: bool) -> String {
     let ua = user_agent.to_lowercase();
     let name = if ua.contains("tizen") || ua.contains("smart-tv") && ua.contains("samsung") {
         "Samsung TV"
@@ -82,29 +89,46 @@ fn device_name(user_agent: &str) -> String {
     } else if ua.contains("android") && (ua.contains("tv") || ua.contains("aft")) {
         "Android TV"
     } else if ua.contains("android") {
-        "Android tarayıcı"
+        if is_english {
+            "Android browser"
+        } else {
+            "Android tarayıcı"
+        }
     } else if ua.contains("iphone") || ua.contains("ipad") {
         "iPhone / iPad"
+    } else if is_english {
+        "Browser"
     } else {
         "Tarayıcı"
     };
     name.to_string()
 }
 
+/// Sayfadaki betik metinlerini `lang` özniteliğine göre seçer.
+fn page_html(is_english: bool) -> String {
+    if is_english {
+        PAGE.replacen("<html lang=\"tr\">", "<html lang=\"en\">", 1)
+    } else {
+        PAGE.to_string()
+    }
+}
+
 async fn page(Path(code): Path<String>) -> Response {
     if !code_ok(&code).await {
         return (
             StatusCode::NOT_FOUND,
-            "Bu TV adresi artık geçerli değil. Uygulamadaki güncel adresi aç.",
+            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            "Bu TV adresi artık geçerli değil. Uygulamadaki güncel adresi aç.\n\nThis TV address is no longer valid. Open the current one shown in the app.",
         )
             .into_response();
     }
+    let is_english = STATE.lock().await.is_english;
     (
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),
             (header::CACHE_CONTROL, "no-store"),
         ],
-        PAGE,
+        page_html(is_english),
     )
         .into_response()
 }
@@ -127,9 +151,12 @@ async fn state(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let mut s = STATE.lock().await;
+    s.clients
+        .retain(|_, c| c.last_seen.is_some_and(|t| t.elapsed() < CLIENT_FORGET));
+    let is_english = s.is_english;
     let client = s.clients.entry(q.id.clone()).or_insert_with(|| TvClient {
         id: q.id.clone(),
-        name: device_name(ua),
+        name: device_name(ua, is_english),
         ..Default::default()
     });
     client.last_seen = Some(Instant::now());
@@ -141,7 +168,8 @@ async fn state(
         .command
         .clone()
         .map(|(seq, action, seconds)| json!({"seq": seq, "action": action, "seconds": seconds}));
-    Json(json!({"seq": s.seq, "media": media, "command": command})).into_response()
+    Json(json!({"seq": s.seq, "media": media, "mediaSeq": s.media_seq, "command": command}))
+        .into_response()
 }
 
 #[derive(Deserialize)]
@@ -195,6 +223,7 @@ pub async fn clients() -> Vec<TvClient> {
 pub async fn play(media: TvMedia) {
     let mut s = STATE.lock().await;
     s.seq += 1;
+    s.media_seq = s.seq;
     if let Some(c) = s.clients.get_mut(&media.target) {
         c.state = "LOADING".into();
         c.position = media.start_at;
@@ -233,4 +262,18 @@ pub async fn session() -> Value {
         "duration": if media.is_live { 0.0 } else { client.map(|c| c.duration).unwrap_or(0.0) },
         "error": if alive { client.and_then(|c| c.error.clone()) } else { Some("Televizyon sayfası kapandı".to_string()) },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_follows_app_language() {
+        assert!(page_html(false).contains("<html lang=\"tr\">"));
+        assert!(page_html(true).contains("<html lang=\"en\">"));
+        assert_eq!(device_name("Mozilla/5.0 (X11; Linux)", true), "Browser");
+        assert_eq!(device_name("Mozilla/5.0 (X11; Linux)", false), "Tarayıcı");
+        assert_eq!(device_name("Mozilla/5.0 (Web0S; Linux)", true), "LG TV");
+    }
 }

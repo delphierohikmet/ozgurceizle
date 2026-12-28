@@ -125,9 +125,9 @@ async fn get_json(url: &str, bearer: Option<&str>) -> Result<Value, String> {
     if let Some(t) = bearer {
         req = req.bearer_auth(t);
     }
-    let res = req.send().await.map_err(|e| e.to_string())?;
+    let res = req.send().await.map_err(crate::net::error_text)?;
     let status = res.status();
-    let body: Value = res.json().await.map_err(|e| e.to_string())?;
+    let body: Value = res.json().await.map_err(crate::net::error_text)?;
     if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
         return Err("Anahtar kabul edilmedi".into());
     }
@@ -150,7 +150,7 @@ async fn post_form(
     if let Some(t) = bearer {
         req = req.bearer_auth(t);
     }
-    let res = req.send().await.map_err(|e| e.to_string())?;
+    let res = req.send().await.map_err(crate::net::error_text)?;
     let status = res.status();
     let body: Value = res.json().await.unwrap_or(Value::Null);
     if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {

@@ -1,11 +1,12 @@
 /**
- * Yerel ağ (LAN) telefon kumandası / birlikte izle köprüsü ve
+ * Yerel ağ (LAN) telefon kumandası köprüsü ve
  * Android TV sesli arama (`ozgurceizle:voice`) olay dinleyicisi.
  */
 import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 
 import {isTauriRuntime} from './webApi';
+import {tx, uiLocale} from './tx';
 
 export interface RemoteInfo {
   running: boolean;
@@ -34,7 +35,7 @@ const STOPPED_INFO: RemoteInfo = {
 
 export async function remoteStart(): Promise<RemoteInfo> {
   if (!isTauriRuntime()) {
-    throw new Error('LAN kumanda sunucusu yalnızca masaüstü / uygulama sürümünde kullanılabilir.');
+    throw new Error(tx('LAN kumanda sunucusu yalnızca masaüstü / uygulama sürümünde kullanılabilir.'));
   }
   return invoke<RemoteInfo>('remote_start');
 }
@@ -47,6 +48,11 @@ export async function remoteStop(): Promise<void> {
 export async function remoteStatus(): Promise<RemoteInfo> {
   if (!isTauriRuntime()) return STOPPED_INFO;
   return invoke<RemoteInfo>('remote_status');
+}
+
+/** QR koddaki adres: telefondaki sayfa uygulamanın diliyle açılır. */
+export function remotePageUrl(info: RemoteInfo): string {
+  return `${info.url}&lang=${uiLocale() === 'tr-TR' ? 'tr' : 'en'}`;
 }
 
 /**
@@ -172,7 +178,9 @@ function deleteBackward(): boolean {
     const start = field.selectionStart ?? field.value.length;
     const end = field.selectionEnd ?? start;
     if (start === end && start === 0) return true;
-    const from = start === end ? start - 1 : start;
+    // Emoji iki kod birimidir; yarısı silinmesin.
+    const lastChar = Array.from(field.value.slice(0, start)).at(-1) ?? '';
+    const from = start === end ? start - lastChar.length : start;
     setFieldValue(field, field.value.slice(0, from) + field.value.slice(end), from);
     return true;
   }

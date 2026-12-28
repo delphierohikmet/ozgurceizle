@@ -211,23 +211,74 @@ fn for_each_pes(path: &Path, mut on_pes: impl FnMut(Kind, u16, Pes) -> bool) -> 
     Ok(())
 }
 
-/// Turns 33-bit wrapping timestamps into a monotonic 64-bit timeline.
-#[derive(Default)]
-struct Unwrap {
-    last: Option<i64>,
-    offset: i64,
+/// Signed distance between two 33-bit timestamps, the short way round the wrap.
+fn ts_delta(from: i64, to: i64) -> i64 {
+    let d = (to - from).rem_euclid(PTS_WRAP);
+    if d > PTS_WRAP / 2 {
+        d - PTS_WRAP
+    } else {
+        d
+    }
 }
 
-impl Unwrap {
-    fn fix(&mut self, raw: i64) -> i64 {
-        if let Some(last) = self.last {
-            if raw + self.offset < last - PTS_WRAP / 2 {
-                self.offset += PTS_WRAP;
-            }
+/// Where a video track starts: its zero is the first decode time; the first
+/// picture is shown a little later (B-frame reordering).
+#[derive(Debug, Clone, Copy)]
+struct VideoStart {
+    dts: i64,
+    pts: i64,
+}
+
+/// Lines an audio track up with the video: how many leading frames to drop and
+/// how many samples of silence come before the first kept one. `first_pts` is
+/// `None` (or on an unrelated clock) for renditions without usable timestamps;
+/// those are taken to start with the first picture.
+fn audio_start(first_pts: Option<i64>, video: VideoStart, rate: u32) -> (u64, u32) {
+    let offset = first_pts
+        .map(|p| ts_delta(video.dts, p))
+        .filter(|d| d.abs() < 10 * 90_000)
+        .unwrap_or_else(|| ts_delta(video.dts, video.pts));
+    let samples = offset * rate as i64 / 90_000;
+    if samples >= 0 {
+        return (0, samples as u32);
+    }
+    let early = samples.unsigned_abs();
+    let skip = early.div_ceil(AAC_FRAME_SAMPLES as u64);
+    (skip, (skip * AAC_FRAME_SAMPLES as u64 - early) as u32)
+}
+
+/// AAC frames of one track in order; the first one also covers the silence before it
+/// (the frame after it then starts at the right time).
+struct AudioWriter {
+    track: u32,
+    skip: u64,
+    lead: u32,
+}
+
+impl AudioWriter {
+    fn new(track: u32, first_pts: Option<i64>, video: VideoStart, rate: u32) -> Self {
+        let (skip, lead) = audio_start(first_pts, video, rate);
+        Self { track, skip, lead }
+    }
+
+    fn write<W: std::io::Write + std::io::Seek>(
+        &mut self,
+        mp4: &mut Mp4Writer<W>,
+        frame: &[u8],
+    ) -> Result<(), String> {
+        if self.skip > 0 {
+            self.skip -= 1;
+            return Ok(());
         }
-        let v = raw + self.offset;
-        self.last = Some(v);
-        v
+        let sample = Mp4Sample {
+            start_time: 0, // the writer goes by durations
+            duration: AAC_FRAME_SAMPLES + std::mem::take(&mut self.lead),
+            rendering_offset: 0,
+            is_sync: true,
+            bytes: Bytes::copy_from_slice(frame),
+        };
+        mp4.write_sample(self.track, &sample)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -533,24 +584,27 @@ pub fn remux_to_mp4(
 ) -> Result<RemuxInfo, String> {
     // Pass 1: codec configuration.
     let (mut sps, mut pps): (Option<Vec<u8>>, Option<Vec<u8>>) = (None, None);
-    let mut main_audio: Option<(u16, AdtsConfig)> = None;
-    let mut first_video_pts: Option<i64> = None;
+    let mut main_audio: Option<(u16, AdtsConfig, Option<i64>)> = None;
+    let mut video_start: Option<VideoStart> = None;
     for_each_pes(video_ts, |kind, pid, pes| {
         match kind {
             Kind::H264 => {
-                if first_video_pts.is_none() {
-                    first_video_pts = pes.pts;
+                if video_start.is_none() {
+                    video_start = pes.pts.map(|pts| VideoStart {
+                        dts: pes.dts.unwrap_or(pts),
+                        pts,
+                    });
                 }
                 let _ = to_avcc(&pes.payload, &mut sps, &mut pps);
             }
             Kind::Aac if main_audio.is_none() => {
                 if let Some((cfg, _)) = adts_frames(&pes.payload).first() {
-                    main_audio = Some((pid, *cfg));
+                    main_audio = Some((pid, *cfg, pes.pts));
                 }
             }
             _ => {}
         }
-        !(sps.is_some() && pps.is_some() && main_audio.is_some())
+        !(sps.is_some() && pps.is_some() && main_audio.is_some() && video_start.is_some())
     })?;
     let (sps, pps) = match (sps, pps) {
         (Some(s), Some(p)) => (s, p),
@@ -582,12 +636,15 @@ pub fn remux_to_mp4(
     })
     .map_err(|e| e.to_string())?;
     let mut next_track = 2u32;
-    let main_audio_track = match main_audio {
-        Some((pid, cfg)) => {
+    let video_start = video_start.unwrap_or(VideoStart { dts: 0, pts: 0 });
+    let mut main_audio_track = match main_audio {
+        Some((pid, cfg, first_pts)) => {
             mp4.add_track(&aac_track(cfg, main_language)?)
                 .map_err(|e| e.to_string())?;
             next_track += 1;
-            Some((pid, next_track - 1, cfg))
+            let writer =
+                AudioWriter::new(next_track - 1, first_pts, video_start, cfg.sample_rate());
+            Some((pid, writer))
         }
         None => None,
     };
@@ -609,34 +666,31 @@ pub fn remux_to_mp4(
         ..Default::default()
     };
     let (mut sps_slot, mut pps_slot) = (Some(sps), Some(pps));
-    let mut dts_clock = Unwrap::default();
-    let mut pts_clock = Unwrap::default();
-    let mut audio_clock = Unwrap::default();
-    let mut base_dts: Option<i64> = None;
-    let mut pending: Option<(i64, i64, Vec<u8>, bool)> = None;
+    // Waiting for the next picture to know how long it lasts: decode time, display offset, bytes, IDR.
+    let mut pending: Option<(i64, i32, Vec<u8>, bool)> = None;
     let mut last_duration: u32 = 3003;
-    let mut audio_count: u64 = 0;
     let mut error: Option<String> = None;
-    let video_start_pts = first_video_pts.unwrap_or(0);
 
     for_each_pes(video_ts, |kind, pid, pes| {
         match kind {
             Kind::H264 => {
-                let Some(pts_raw) = pes.pts else { return true };
-                let pts = pts_clock.fix(pts_raw);
-                let dts = dts_clock.fix(pes.dts.unwrap_or(pts_raw));
+                let Some(pts) = pes.pts else { return true };
+                let dts = pes.dts.unwrap_or(pts);
                 let (sample, idr) = to_avcc(&pes.payload, &mut sps_slot, &mut pps_slot);
                 if sample.is_empty() {
                     return true;
                 }
-                let base = *base_dts.get_or_insert(dts);
-                if let Some((pdts, ppts, bytes, sync)) = pending.take() {
-                    let dur = (dts - pdts).clamp(1, 90_000) as u32;
-                    last_duration = dur;
+                if let Some((pdts, rendering_offset, bytes, sync)) = pending.take() {
+                    // A jump (discontinuity, lost segment) is closed up: the audio, which is
+                    // written frame after frame, closes up the same way and stays in sync.
+                    let step = ts_delta(pdts, dts);
+                    if (1..=90_000).contains(&step) {
+                        last_duration = step as u32;
+                    }
                     let s = Mp4Sample {
-                        start_time: (pdts - base) as u64,
-                        duration: dur,
-                        rendering_offset: (ppts - pdts) as i32,
+                        start_time: 0, // the writer goes by durations
+                        duration: last_duration,
+                        rendering_offset,
                         is_sync: sync,
                         bytes: Bytes::from(bytes),
                     };
@@ -646,35 +700,18 @@ pub fn remux_to_mp4(
                     }
                     info.video_samples += 1;
                 }
-                pending = Some((dts, pts, sample, idr));
+                pending = Some((dts, ts_delta(dts, pts) as i32, sample, idr));
             }
             Kind::Aac => {
-                if let Some((main_pid, track, cfg)) = main_audio_track {
-                    if pid != main_pid {
+                if let Some((main_pid, writer)) = &mut main_audio_track {
+                    if pid != *main_pid {
                         return true;
                     }
-                    let start = pes.pts.map(|p| audio_clock.fix(p));
-                    for (n, (_, frame)) in adts_frames(&pes.payload).into_iter().enumerate() {
-                        // Audio that starts before the first picture is dropped (keeps A/V in sync).
-                        if let Some(s) = start {
-                            let at = s + n as i64 * AAC_FRAME_SAMPLES as i64 * 90_000
-                                / cfg.sample_rate() as i64;
-                            if audio_count == 0 && at + 90_000 / 50 < video_start_pts {
-                                continue;
-                            }
-                        }
-                        let s = Mp4Sample {
-                            start_time: audio_count * AAC_FRAME_SAMPLES as u64,
-                            duration: AAC_FRAME_SAMPLES,
-                            rendering_offset: 0,
-                            is_sync: true,
-                            bytes: Bytes::copy_from_slice(frame),
-                        };
-                        if let Err(e) = mp4.write_sample(track, &s) {
-                            error = Some(e.to_string());
+                    for (_, frame) in adts_frames(&pes.payload) {
+                        if let Err(e) = writer.write(&mut mp4, frame) {
+                            error = Some(e);
                             return false;
                         }
-                        audio_count += 1;
                     }
                 }
             }
@@ -685,12 +722,11 @@ pub fn remux_to_mp4(
     if let Some(e) = error {
         return Err(e);
     }
-    if let Some((pdts, ppts, bytes, sync)) = pending.take() {
-        let base = base_dts.unwrap_or(pdts);
+    if let Some((_, rendering_offset, bytes, sync)) = pending.take() {
         let s = Mp4Sample {
-            start_time: (pdts - base) as u64,
+            start_time: 0,
             duration: last_duration,
-            rendering_offset: (ppts - pdts) as i32,
+            rendering_offset,
             is_sync: sync,
             bytes: Bytes::from(bytes),
         };
@@ -698,21 +734,11 @@ pub fn remux_to_mp4(
         info.video_samples += 1;
     }
 
-    for (path, track, _) in extras {
-        let mut count: u64 = 0;
-        let mut write = |frame: &[u8]| -> Result<(), String> {
-            let s = Mp4Sample {
-                start_time: count * AAC_FRAME_SAMPLES as u64,
-                duration: AAC_FRAME_SAMPLES,
-                rendering_offset: 0,
-                is_sync: true,
-                bytes: Bytes::copy_from_slice(frame),
-            };
-            count += 1;
-            mp4.write_sample(track, &s).map_err(|e| e.to_string())
-        };
+    for (path, track, cfg) in extras {
+        let rate = cfg.sample_rate();
         if is_raw_adts(&path) {
             let data = std::fs::read(&path).map_err(|e| e.to_string())?;
+            let mut writer = AudioWriter::new(track, None, video_start, rate);
             // Packed audio segments each start with an ID3 tag; strip them all.
             let mut rest: &[u8] = &data;
             while !rest.is_empty() {
@@ -722,17 +748,20 @@ pub fn remux_to_mp4(
                     break;
                 };
                 for (_, f) in &frames {
-                    write(f)?;
+                    writer.write(&mut mp4, f)?;
                 }
                 let consumed = (last.as_ptr() as usize + last.len()) - rest.as_ptr() as usize;
                 rest = &rest[consumed..];
             }
         } else {
             let mut err = None;
+            let mut writer: Option<AudioWriter> = None;
             for_each_pes(&path, |kind, _, pes| {
                 if kind == Kind::Aac {
+                    let writer = writer
+                        .get_or_insert_with(|| AudioWriter::new(track, pes.pts, video_start, rate));
                     for (_, f) in adts_frames(&pes.payload) {
-                        if let Err(e) = write(f) {
+                        if let Err(e) = writer.write(&mut mp4, f) {
                             err = Some(e);
                             return false;
                         }
@@ -810,6 +839,29 @@ mod tests {
             }
         );
         assert_eq!(frames[0].1, &[0xde, 0xad]);
+    }
+
+    #[test]
+    fn timestamps_cross_the_wrap() {
+        assert_eq!(ts_delta(PTS_WRAP - 10, 20), 30);
+        assert_eq!(ts_delta(20, PTS_WRAP - 10), -30);
+        assert_eq!(ts_delta(90_000, 93_600), 3_600);
+    }
+
+    #[test]
+    fn audio_lines_up_with_the_first_decode_time() {
+        // First picture shown 80 ms after its decode time.
+        let video = VideoStart {
+            dts: 90_000,
+            pts: 97_200,
+        };
+        // Starts with the picture: 80 ms of silence first.
+        assert_eq!(audio_start(Some(97_200), video, 48_000), (0, 3_840));
+        // Without a timestamp, or on another clock, the same is assumed.
+        assert_eq!(audio_start(None, video, 48_000), (0, 3_840));
+        assert_eq!(audio_start(Some(900_000_000), video, 48_000), (0, 3_840));
+        // 50 ms (2400 samples) too early: three frames go, the rest is silence.
+        assert_eq!(audio_start(Some(85_500), video, 48_000), (3, 672));
     }
 
     #[test]

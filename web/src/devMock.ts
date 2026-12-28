@@ -4,7 +4,7 @@
  * sayfa Tauri içinde değilken yüklenir; sürüm paketine girmez.
  *
  * Katalog birkaç örnek başlıktan oluşur; hepsi herkese açık test yayınlarını
- * (Blender açık filmleri) oynatır. TMDB istekleri, Ayarlar → Görseller (TMDB)
+ * (Blender açık filmleri) oynatır. TMDB istekleri, Ayarlar → Araçlar → API anahtarları
  * penceresinden girilen anahtarla doğrudan TMDB'ye gider. Anahtar olarak
  * `dev` yazılırsa ağa çıkılmaz, uydurma ama biçimi doğru yanıtlar döner
  * (görselsiz); TMDB'ye bağlı ekranlar böyle de denenebilir.
@@ -94,6 +94,12 @@ const CATALOG: MediaItem[] = [
   }),
 ];
 
+/** Başarım ölçümü: betik `__DEV_CATALOG__` verince katalog bu sayıya kadar uydurma başlıkla büyür. */
+const CATALOG_SIZE = (window as unknown as {__DEV_CATALOG__?: number}).__DEV_CATALOG__ ?? 0;
+for (let k = CATALOG.length; k < CATALOG_SIZE; k++) {
+  CATALOG.push(item(`Deneme ${k}`, String(1950 + (k % 75)), k % 3 ? 'movie' : 'series', (5 + (k % 45) / 10).toFixed(1)));
+}
+
 const ART_COUNT = (window as unknown as {__DEV_ART__?: number}).__DEV_ART__ ?? 0;
 
 /**
@@ -154,6 +160,13 @@ function episodesOf(series: MediaItem): EpisodeItem[] {
 /** Tanıtım görüntülerinde filigransız açık film (ekran görüntüsü betiği yerelden verir). */
 const SHOWCASE_VIDEO = 'https://showcase.invalid/sintel.mp4';
 
+/** Her 5 saniyede bir satırı olan on dakikalık örnek altyazı. */
+function devSubtitle(language: string, label: string, text: string) {
+  const clock = (sec: number) => `00:${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}.000`;
+  const cues = Array.from({length: 120}, (_, i) => `${clock(i * 5)} --> ${clock(i * 5 + 4)}\n${text} ${i + 1}`);
+  return {file: `data:text/vtt;charset=utf-8,${encodeURIComponent(`WEBVTT\n\n${cues.join('\n\n')}\n`)}`, label, language, default: language === 'tr'};
+}
+
 function streamFor(seed: string): StreamResult {
   let hash = 0;
   for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
@@ -163,7 +176,7 @@ function streamFor(seed: string): StreamResult {
     referer: '',
     quality: '1080p',
     isHls: !ART_COUNT,
-    subtitles: [],
+    subtitles: [devSubtitle('tr', 'Türkçe', 'Örnek altyazı'), devSubtitle('en', 'English', 'Sample subtitle')],
   });
   const sources = ART_COUNT
     ? [variant('Atlas • Türkçe Dublaj', 0), variant('Vega • Altyazılı', 1), variant('Real-Debrid · 1080p', 2)]

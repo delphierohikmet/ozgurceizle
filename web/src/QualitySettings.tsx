@@ -6,6 +6,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {RadioList, RadioListItem} from '@astryxdesign/core/RadioList';
 
 import {QUALITY_OPTIONS, setMaxVideoHeight, useMaxVideoHeight} from './quality';
+import {tx} from './tx';
 
 /** Highest video quality the phone/TV player may pick. */
 export function QualitySettings({onClose}: {onClose: () => void}) {
@@ -13,16 +14,15 @@ export function QualitySettings({onClose}: {onClose: () => void}) {
   return (
     <Dialog isOpen onOpenChange={open => !open && onClose()} width={480}>
       <Layout
-        header={<DialogHeader title="Video kalitesi" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Video kalitesi')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={4}>
               <Text color="secondary">
-                Video takılıyorsa kaliteyi düşür. Yayında seçtiğin kalite yoksa bir alttaki açılır; tek kalitesi olan
-                yayınlar olduğu gibi oynar. Değişiklik bir sonraki açtığın videoda geçerli olur.
+                {tx('Video takılıyorsa kaliteyi düşür. Yayında seçtiğin kalite yoksa bir alttaki açılır; tek kalitesi olan yayınlar olduğu gibi oynar. Değişiklik bir sonraki açtığın videoda geçerli olur.')}
               </Text>
               <RadioList
-                label="En yüksek kalite"
+                label={tx('En yüksek kalite')}
                 isLabelHidden
                 value={String(current)}
                 onChange={v => setMaxVideoHeight(Number(v))}>
@@ -36,7 +36,7 @@ export function QualitySettings({onClose}: {onClose: () => void}) {
         footer={
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
-              <Button label="Tamam" variant="primary" onClick={onClose} />
+              <Button label={tx('Tamam')} variant="primary" onClick={onClose} />
             </HStack>
           </LayoutFooter>
         }

@@ -6,6 +6,7 @@ import { List, ListItem } from '@astryxdesign/core/List';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { Check } from '@phosphor-icons/react';
 import type { SettingsSection } from './PlayerSettings.tsx';
+import {tx} from '../tx';
 import styles from './player.module.css';
 
 export interface AudioSubtitlePanelProps {
@@ -53,17 +54,17 @@ export default function AudioSubtitlePanel({ audio, subtitles, label, icon, onOp
   const content = (
     <div className={styles.avPanel}>
       <div className={styles.avColumn}>
-        <Heading level={4}>Ses</Heading>
+        <Heading level={4}>{tx('Ses')}</Heading>
         {audioSections.length ? audioSections.map((section) => (
           <div key={section.id} className={styles.avGroup}>
             {audioSections.length > 1 && <Text type="supporting" color="secondary">{section.label}</Text>}
             {options(section)}
           </div>
-        )) : <Text type="supporting" color="secondary">Tek ses seçeneği var</Text>}
+        )) : <Text type="supporting" color="secondary">{tx('Tek ses seçeneği var')}</Text>}
       </div>
       <div className={styles.avColumn}>
-        <Heading level={4}>Altyazı</Heading>
-        {subtitles?.options.length ? options(subtitles) : <Text type="supporting" color="secondary">Altyazı yok</Text>}
+        <Heading level={4}>{tx('Altyazı')}</Heading>
+        {subtitles?.options.length ? options(subtitles) : <Text type="supporting" color="secondary">{tx('Altyazı yok')}</Text>}
       </div>
     </div>
   );

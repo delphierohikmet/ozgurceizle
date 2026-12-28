@@ -10,6 +10,7 @@ import type {MediaItem} from './api';
 import {historyEntries, historyKey, isWatched} from './history';
 import {metaOf, useMetaVersion} from './meta';
 import {scopedKey} from './profiles';
+import {parseRecord, saveLocal} from './storage';
 
 export type Taste = 'like' | 'dislike';
 
@@ -18,12 +19,7 @@ const KEY = 'ozgurceizle.tastes.v1';
 type Store = Record<string, {taste: Taste; item: MediaItem; at: number}>;
 
 function load(): Store {
-  try {
-    const raw = window.localStorage.getItem(scopedKey(KEY));
-    return raw ? (JSON.parse(raw) as Store) : {};
-  } catch {
-    return {};
-  }
+  return parseRecord(window.localStorage.getItem(scopedKey(KEY)), 'object', v => typeof v.item?.title === 'string');
 }
 
 let store: Store = typeof window === 'undefined' ? {} : load();
@@ -42,11 +38,7 @@ export function setTaste(item: MediaItem, taste: Taste | null) {
   if (taste) next[key] = {taste, item: {...item, episodes: []}, at: Date.now()};
   else delete next[key];
   store = next;
-  try {
-    window.localStorage.setItem(scopedKey(KEY), JSON.stringify(next));
-  } catch {
-    /* kota */
-  }
+  saveLocal(scopedKey(KEY), JSON.stringify(next));
   listeners.forEach(fn => fn());
 }
 

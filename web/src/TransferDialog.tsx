@@ -15,6 +15,7 @@ import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {errorText} from './api';
 import {useT} from './i18n';
 import {applyPacket, saveBackupFile, transferApi} from './transfer';
+import {tx} from './tx';
 
 type TransferTab = 'receive' | 'send' | 'file';
 
@@ -457,36 +458,36 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
     body = received ? (
       <Banner
         status="success"
-        title="Yedek yüklendi"
-        description={`${received.titles} izleme kaydı ve ${received.lists} liste geldi. Görmek için uygulama yenilenecek.`}
+        title={tx('Yedek yüklendi')}
+        description={tx('{0} izleme kaydı ve {1} liste geldi. Görmek için uygulama yenilenecek.', received.titles, received.lists)}
         collapsible={false}
       />
     ) : (
       <VStack gap={4}>
         <Card padding={4}>
           <VStack gap={2}>
-            <Text weight="semibold">Yedeği dosyaya kaydet</Text>
+            <Text weight="semibold">{tx('Yedeği dosyaya kaydet')}</Text>
             <Text type="supporting" color="secondary">
-              İndirilenler klasörüne bir .json dosyası yazılır. Başka bir cihaza kopyalayıp oradan yükleyebilirsin.
+              {tx('İndirilenler klasörüne bir .json dosyası yazılır. Başka bir cihaza kopyalayıp oradan yükleyebilirsin.')}
             </Text>
             <HStack>
-              <Button label="Kaydet" variant="secondary" isLoading={isBusy} onClick={() => void saveFile()} />
+              <Button label={tx('Kaydet')} variant="secondary" isLoading={isBusy} onClick={() => void saveFile()} />
             </HStack>
             {savedPath && (
               <Text type="supporting" color="secondary">
-                {`Kaydedildi: ${savedPath}`}
+                {tx('Kaydedildi: {0}', savedPath)}
               </Text>
             )}
           </VStack>
         </Card>
         <Card padding={4}>
           <VStack gap={2}>
-            <Text weight="semibold">Yedekten yükle</Text>
+            <Text weight="semibold">{tx('Yedekten yükle')}</Text>
             <Text type="supporting" color="secondary">
-              Daha önce kaydedilen dosyayı seç. Buradaki veriler silinmez, birleştirilir.
+              {tx('Daha önce kaydedilen dosyayı seç. Buradaki veriler silinmez, birleştirilir.')}
             </Text>
             <HStack>
-              <Button label="Dosya seç" variant="secondary" onClick={() => fileInput.current?.click()} />
+              <Button label={tx('Dosya seç')} variant="secondary" onClick={() => fileInput.current?.click()} />
             </HStack>
           </VStack>
         </Card>
@@ -497,8 +498,8 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
       body = (
         <Banner
           status="success"
-          title="Aktarım tamam"
-          description={`${received.titles} izleme kaydı ve ${received.lists} liste geldi. Görmek için uygulama yenilenecek.`}
+          title={tx('Aktarım tamam')}
+          description={tx('{0} izleme kaydı ve {1} liste geldi. Görmek için uygulama yenilenecek.', received.titles, received.lists)}
           collapsible={false}
         />
       );
@@ -521,7 +522,7 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
               <HStack gap={2} vAlign="center">
                 <Spinner size="sm" />
                 <Text type="supporting" color="secondary">
-                  {`Bekleniyor… (bu cihaz: ${receive.address}, kod 10 dakika geçerli)`}
+                  {tx('Bekleniyor… (bu cihaz: {0}, kod 10 dakika geçerli)', receive.address)}
                 </Text>
               </HStack>
             </VStack>
@@ -543,7 +544,7 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
             <HStack gap={2} vAlign="center">
               <Spinner size="sm" />
               <Text type="supporting" color="secondary">
-                {`Bekleniyor… (bu cihaz: ${receive.address}, kod 10 dakika geçerli)`}
+                {tx('Bekleniyor… (bu cihaz: {0}, kod 10 dakika geçerli)', receive.address)}
               </Text>
             </HStack>
           </VStack>
@@ -552,17 +553,17 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
     } else if (!error) {
       body = (
         <Center padding={6}>
-          <Spinner size="lg" label="Kod hazırlanıyor" />
+          <Spinner size="lg" label={tx('Kod hazırlanıyor')} />
         </Center>
       );
     }
   } else {
     body = sent ? (
-      <Banner status="success" title="Gönderildi" description="Diğer cihazda aktarımın tamamlandığı yazmalı." collapsible={false} />
+      <Banner status="success" title={tx('Gönderildi')} description={tx('Diğer cihazda aktarımın tamamlandığı yazmalı.')} collapsible={false} />
     ) : (
       <TextInput
-        label="Diğer cihazda görünen kod"
-        placeholder="Örn. 23-07-4821"
+        label={tx('Diğer cihazda görünen kod')}
+        placeholder={tx('Örn. 23-07-4821')}
         value={code}
         onChange={setCode}
         onEnter={() => void send()}
@@ -573,20 +574,19 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
   return (
     <Dialog isOpen onOpenChange={open => !open && onClose()} width={isShort ? 640 : 520}>
       <Layout
-        header={<DialogHeader title="Cihazlar arası taşı" onOpenChange={open => !open && onClose()} />}
+        header={<DialogHeader title={tx('Cihazlar arası taşı')} onOpenChange={open => !open && onClose()} />}
         content={
-          <LayoutContent>
+          <LayoutContent padding={4}>
             <VStack gap={isShort ? 3 : 5}>
               {!isShort && (
                 <Text color="secondary">
-                  Listeler, izleme geçmişi, takip edilen diziler ve favori kanallar başka bir cihaza (telefon, TV,
-                  bilgisayar) taşınır: aynı Wi-Fi ağında kodla ya da bir yedek dosyasıyla. Alan cihazdaki veriler silinmez, birleştirilir.
+                  {tx('Listeler, izleme geçmişi, beğeniler, takip edilenler, istatistikler ve favori kanallar başka bir cihaza (telefon, TV, bilgisayar) taşınır: aynı Wi-Fi ağında kodla ya da bir yedek dosyasıyla. Alan cihazdaki veriler silinmez, birleştirilir.')}
                 </Text>
               )}
               <TabList value={tab} onChange={v => setTab(v as TransferTab)} hasDivider>
-                <Tab value="receive" label="Bu cihaza al" />
-                <Tab value="send" label="Başka cihaza gönder" />
-                <Tab value="file" label="Dosya" />
+                <Tab value="receive" label={tx('Bu cihaza al')} />
+                <Tab value="send" label={tx('Başka cihaza gönder')} />
+                <Tab value="file" label={tx('Dosya')} />
               </TabList>
               {body}
               <input
@@ -599,10 +599,10 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
                   e.target.value = '';
                 }}
               />
-              {error && <Banner status="error" title="Olmadı" description={error} collapsible={false} />}
+              {error && <Banner status="error" title={tx('Olmadı')} description={error} collapsible={false} />}
               {tab === 'receive' && !received && !isShort && (
                 <Text type="supporting" color="secondary">
-                  Bilgisayarda Windows güvenlik duvarı izin sorabilir; “Özel ağlar” için izin vermen yeterli.
+                  {tx('Bilgisayarda Windows güvenlik duvarı izin sorabilir; “Özel ağlar” için izin vermen yeterli.')}
                 </Text>
               )}
             </VStack>
@@ -612,12 +612,12 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
           <LayoutFooter>
             <HStack gap={2} hAlign="end">
               {received ? (
-                <Button label="Yenile ve göster" variant="primary" onClick={() => window.location.reload()} />
+                <Button label={tx('Yenile ve göster')} variant="primary" onClick={() => window.location.reload()} />
               ) : tab === 'send' && !sent ? (
                 <>
-                  <Button label="Vazgeç" variant="secondary" onClick={onClose} />
+                  <Button label={tx('Vazgeç')} variant="secondary" onClick={onClose} />
                   <Button
-                    label="Gönder"
+                    label={tx('Gönder')}
                     variant="primary"
                     isLoading={isBusy}
                     isDisabled={!code.trim()}
@@ -625,7 +625,7 @@ export function TransferDialog({onClose, defaultTab = 'receive'}: {onClose: () =
                   />
                 </>
               ) : (
-                <Button label="Kapat" variant="secondary" onClick={onClose} />
+                <Button label={tx('Kapat')} variant="secondary" onClick={onClose} />
               )}
             </HStack>
           </LayoutFooter>

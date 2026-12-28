@@ -1,6 +1,8 @@
 /* Oynatıcı sahnesi: tek tam ekran yüzeyi (HLS, YouTube ve fallback aynı hedefi kullanır). */
 
+/* Açık temada da koyu: videonun çevresi beyaz olmaz, "Beyaz" altyazı beyaz kalır. */
 .stage {
+  color-scheme: dark;
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
@@ -107,21 +109,6 @@
 }
 
 @media (max-width: 860px) {
-  .stage:not([data-fullscreen]) {
-    flex: 0 0 auto;
-    width: 100%;
-  }
-
-  .stage:not([data-fullscreen]) .area {
-    flex: 0 0 auto;
-    width: 100%;
-  }
-
-  .stage:not([data-fullscreen]) .frame {
-    height: auto;
-    aspect-ratio: 16 / 9;
-  }
-
   .dock {
     padding: var(--spacing-6) var(--spacing-1-5) var(--spacing-1-5);
   }

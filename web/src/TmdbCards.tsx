@@ -11,6 +11,8 @@ import type {MediaItem} from './api';
 import {tmdbImage} from './artwork';
 import type {TmdbType} from './artwork';
 import {CardFallback} from './CardFallback';
+import {titleKey} from './titleKey';
+import {tx} from './tx';
 import cardStyles from './card.module.css';
 import styles from './detail.module.css';
 
@@ -26,16 +28,6 @@ export interface TmdbTitle {
   rating?: number;
 }
 
-function normalize(text: string): string {
-  return text
-    .toLocaleLowerCase('tr-TR')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ı/g, 'i')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
 // Katalog öğelerinin normalleştirilmiş adları: kişi/benzerler sayfaları yüzlerce yapımı
 // binlerce öğelik katalogda arar; her aramada tüm adları yeniden normalleştirmek pahalı.
 const normalizedNames = new WeakMap<MediaItem, {title: string; original: string | null}>();
@@ -43,7 +35,7 @@ const normalizedNames = new WeakMap<MediaItem, {title: string; original: string 
 function itemNames(item: MediaItem): {title: string; original: string | null} {
   let names = normalizedNames.get(item);
   if (!names) {
-    names = {title: normalize(item.title), original: item.originalTitle ? normalize(item.originalTitle) : null};
+    names = {title: titleKey(item.title), original: item.originalTitle ? titleKey(item.originalTitle) : null};
     normalizedNames.set(item, names);
   }
   return names;
@@ -54,7 +46,7 @@ function itemNames(item: MediaItem): {title: string; original: string | null} {
  * birebir ve yıl ±1 (yıl bilinmiyorsa yalnızca ad).
  */
 export function matchCatalog(catalog: MediaItem[], title: TmdbTitle): MediaItem | null {
-  const names = new Set([title.title, title.originalTitle].filter(Boolean).map(normalize));
+  const names = new Set([title.title, title.originalTitle].filter(Boolean).map(titleKey));
   const year = parseInt(title.year ?? '', 10) || 0;
   const type = title.type === 'tv' ? 'series' : 'movie';
   return (
@@ -108,13 +100,13 @@ export const TmdbTitleCard = memo(function TmdbTitleCard({
           </div>
           {isAvailable && (
             <div className={cardStyles.badge}>
-              <Token label="Uygulamada" size="sm" color="green" />
+              <Token label={tx('Uygulamada')} size="sm" color="green" />
             </div>
           )}
         </div>
         <HStack gap={2} vAlign="center" justify="between" padding={2}>
           <Text type="supporting" color="secondary" maxLines={1}>
-            {caption ?? [title.year, title.type === 'tv' ? 'Dizi' : 'Film'].filter(Boolean).join(' • ')}
+            {caption ?? [title.year, title.type === 'tv' ? tx('Dizi') : tx('Film')].filter(Boolean).join(' • ')}
           </Text>
           {!!title.rating && (
             <HStack gap={0.5} vAlign="center">

@@ -5,6 +5,7 @@ import {useSyncExternalStore} from 'react';
 import {invoke} from '@tauri-apps/api/core';
 
 import {isTauriRuntime} from './webApi';
+import {tx} from './tx';
 
 const SETTINGS_KEY = 'ozgurceizle.downloads.settings.v1';
 
@@ -36,9 +37,10 @@ export interface DownloadItem {
 
 export function formatEta(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return '';
-  if (sec < 60) return `${Math.round(sec)} sn kaldı`;
-  const m = Math.round(sec / 60);
-  return m < 60 ? `~${m} dk kaldı` : `~${Math.floor(m / 60)} sa ${m % 60} dk kaldı`;
+  const s = Math.ceil(sec);
+  if (s < 60) return tx('{0} sn kaldı', s);
+  const m = Math.round(s / 60);
+  return m < 60 ? tx('~{0} dk kaldı', m) : tx('~{0} sa {1} dk kaldı', Math.floor(m / 60), m % 60);
 }
 
 /* ------------------------------------------- indirme öncesi seçenekler */
